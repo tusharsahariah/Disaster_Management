@@ -164,7 +164,7 @@ void setup() {
     radio.setPALevel(RF24_PA_LOW);
     radio.setDataRate(RF24_250KBPS);
     radio.setChannel(76);
-    radio.setPayloadSize(sizeof(WaterData));
+    radio.enableDynamicPayloads();
     radio.setAutoAck(true);
     radio.stopListening();
     Serial.println("NRF Transmitter Ready");}

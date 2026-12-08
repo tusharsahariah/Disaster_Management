@@ -3,15 +3,37 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include <math.h>
+#include <SPI.h>
+#include <RF24.h>
+#include <nRF24L01.h>
 // #include <WiFi.h>
 // #include <Firebase_ESP_Client.h>
 // #include "secret.h"
-#define BUZZER 12
+#define BUZZER 8
 //Oled
 #define SCREEN_WIDTH 128
 #define SCREEN_HEIGHT 64
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
 
+//nrf module initialise
+#define CE_PIN 9
+#define CSN_PIN 10
+RF24 radio(CE_PIN, CSN_PIN);
+const byte address[6] = "EQ001";
+bool radioReady = false;
+struct EarthquakeData {
+    float vibration;
+    float peakVibration;
+    float frequency;
+    uint32_t duration;
+    uint16_t crossings;
+    uint8_t nodeID;
+    uint8_t eventType;
+};
+
+EarthquakeData data;
+
+static_assert(sizeof(EarthquakeData) == 20, "Payload size mismatch");
 //MPU
 MPU6050 mpu;
 
@@ -35,6 +57,8 @@ const int minimumCrossings =10;
 const unsigned long timeout = 500;
 unsigned long earthquakeDisplayStartTime = 0;
 const unsigned long earthquakeDisplayDuration = 3000;
+unsigned long previousTransmitTime = 0;
+const unsigned long transmitInterval = 500;
 
 bool earthquakeDisplayActive = false;
 
@@ -79,12 +103,56 @@ float baseline(){
   return baseline;//average of 100 samples
 }
 
+void transmitData(float vibration) {
+    if (!radioReady) return;
 
+    data.nodeID = 2;
+    data.vibration = vibration;
+    data.peakVibration = peakVibration;
+    data.frequency = estimatedFrequency;
+    data.duration = eventDuration;
+    data.crossings = zeroCrossings;
+
+    // Event classification
+    if (earthquakeDetected) {
+        data.eventType = 2;
+    }
+    else if (eventType == 1) {
+        data.eventType = 1;
+    }
+    else {
+        data.eventType = 0;
+    }
+
+    bool success = radio.write(&data, sizeof(data));
+
+    if (success)
+        Serial.println("Data transmitted");
+    else
+        Serial.println("Transmission failed");
+}
 void setup() {
+  Serial.begin(9600);
+  radioReady = radio.begin();
+  if (radioReady) {
+    radio.setPALevel(RF24_PA_LOW);
+    radio.setDataRate(RF24_250KBPS);
+    radio.setChannel(76);
+    radio.enableDynamicPayloads();
+    radio.setAutoAck(true);
+    radio.openWritingPipe(address);
+    radio.stopListening();
+
+    Serial.println("NRF Transmitter Ready");
+  }
+  else {
+      Serial.println("NRF Initialization Failed");
+  }
+
   pinMode(BUZZER, OUTPUT);
   digitalWrite(BUZZER, LOW);
 
-  Wire.begin(21,22);
+  Wire.begin();
   // WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
 
@@ -155,6 +223,7 @@ void setup() {
   display.clearDisplay();
   display.setCursor(0, 0);
   display.println("CALIBRATING...");
+  display.display();
   delay(1000);
   base = baseline();
   filteredMag = base;
@@ -392,6 +461,11 @@ void loop() {
       digitalWrite(BUZZER, LOW);
   }
   display.display();
+
+  if (millis() - previousTransmitTime >= transmitInterval) {
+      previousTransmitTime = millis();
+      transmitData(vibration);
+  }
 
   delay(10);
 }
