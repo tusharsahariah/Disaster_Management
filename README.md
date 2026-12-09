@@ -44,14 +44,3 @@ The flash-flood indication is a demonstration rule based on the timing of two lo
 | [`water_level/`](./water_level/) | Arduino Nano water-level transmitter sketch |
 | [`receiver_code/`](./receiver_code/) | ESP32 receiver firmware, OLED interface, Wi-Fi and Firebase upload code |
 | [`dashboard/`](./dashboard/) | Demo and live webpages, charts, Firebase viewer configuration, and assessment logic |
-
-## Running the project
-
-1. Upload the corresponding transmitter sketches to the Uno and Nano.
-2. In `receiver_code/`, copy `settings.example.h` to `settings.h`. Enter your Wi-Fi and Firebase gateway credentials in the local copy. Keep `settings.h` out of Git.
-3. Upload `receiver_code.ino` to the ESP32. Check the OLED for incoming packets from both nodes and successful Firebase uploads.
-4. Configure the public Firebase Web app values in `dashboard/firebase-config.js`. Give the gateway account write access and the viewer account read access to `/telemetry`.
-5. From the repository root, start a local web server:
-
-   ```powershell
-   py -m http.server 8000 --directory dashboard
