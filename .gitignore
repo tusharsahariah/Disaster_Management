@@ -1,0 +1,7 @@
+**/settings.h
+**/secret.h
+**/secrets.h
+.env*
+!.env.example
+.vercel/
+node_modules/
