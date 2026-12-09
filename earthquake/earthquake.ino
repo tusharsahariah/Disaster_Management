@@ -133,7 +133,53 @@ void transmitData(float vibration) {
 }
 void setup() {
   Serial.begin(9600);
+
+  pinMode(BUZZER, OUTPUT);
+  digitalWrite(BUZZER, LOW);
+
+  Wire.begin();
+
+  // OLED INITIALIZATION
+  Wire.beginTransmission(0x3C);
+
+  if (Wire.endTransmission() != 0 ||
+      !display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
+    Serial.println(F("OLED Initialization Failed"));
+    while (1);
+  }
+
+  display.clearDisplay();
+  display.setTextSize(1);
+  display.setTextColor(SSD1306_WHITE);
+  display.setCursor(0, 0);
+
+  display.println(F("SYSTEM INITIALIZATION"));
+  display.println();
+  display.println(F("OLED: OK"));
+  display.display();
+
+  Serial.println(F("OLED: OK"));
+  delay(1000);
+
+  // MPU6050 INITIALIZATION
+  mpu.initialize();
+  bool mpuReady = mpu.testConnection();
+
+  if (mpuReady) {
+    display.println(F("MPU: OK"));
+    Serial.println(F("MPU: OK"));
+  }
+  else {
+    display.println(F("MPU: FAILED"));
+    Serial.println(F("MPU: FAILED"));
+  }
+
+  display.display();
+  delay(1000);
+
+  // NRF INITIALIZATION
   radioReady = radio.begin();
+
   if (radioReady) {
     radio.setPALevel(RF24_PA_LOW);
     radio.setDataRate(RF24_250KBPS);
@@ -143,101 +189,61 @@ void setup() {
     radio.openWritingPipe(address);
     radio.stopListening();
 
-    Serial.println("NRF Transmitter Ready");
+    display.println(F("NRF: OK"));
+    Serial.println(F("NRF: OK"));
   }
   else {
-      Serial.println("NRF Initialization Failed");
+    display.println(F("NRF: FAILED"));
+    Serial.println(F("NRF: FAILED"));
   }
 
-  pinMode(BUZZER, OUTPUT);
-  digitalWrite(BUZZER, LOW);
+  display.display();
+  delay(1000);
 
-  Wire.begin();
-  // WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  // SYSTEM STATUS
+  display.println();
 
-
-  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
-    while (1);
-  }
-  display.clearDisplay();
-  display.setTextSize(1);
-  display.setTextColor(SSD1306_WHITE);
-
-  // while (WiFi.status()!= WL_CONNECTED){
-  //   display.clearDisplay();
-  //   display.setTextSize(1);
-  //   display.setTextColor(SSD1306_WHITE);
-  //   display.setCursor(0,0);
-  //   display.println("SCANNIGN WIFI....");
-  //   display.display();
-  //   delay(300);
-  // }
-
-  // display.clearDisplay();
-  // display.setCursor(0,0);
-  // display.println("WIFI CONNECTED");
-  // display.println(WiFi.localIP());
-  // display.display();
-  // delay(1000);
-
-  //FIREBASE
-  // config.api_key = FIREBASE_API_KEY;
-  // config.database_url = FIREBASE_DATABASE_URL;
-  // if (Firebase.signUp(&config, &auth, "", "")) {
-  //   Serial.println("Firebase authentication successful");}
-  //   else {
-  //   Serial.print("Firebase authentication failed: ");
-  //   Serial.println(config.signer.signupError.message.c_str());
-  // }
-
-  // Firebase.begin(&config, &auth);
-  // Firebase.reconnectWiFi(true);
-  // Serial.println("Firebase initialized");
-
-  // display.clearDisplay();
-  // display.setCursor(0, 0);
-  // display.println("FIREBASE READY");
-  // display.display();
-  // delay(1000);
-
-  // //mpu
-  mpu.initialize();
-  if (!mpu.testConnection()) {
-    display.clearDisplay();
-    display.setCursor(0, 0);
-    display.println("MPU6050");
-    display.println("NOT FOUND!");
+  if (!mpuReady) {
+    display.println(F("SYSTEM HALTED"));
     display.display();
     while (1);
   }
+  else if (!radioReady) {
+    display.println(F("LOCAL MODE ONLY"));
+  }
+  else {
+    display.println(F("SYSTEM READY"));
+  }
 
-
-  display.clearDisplay();
-  display.setCursor(0, 0);
-  display.println("EARTHQUAKE DETECTOR");
-  display.println("VERSION 1.0");
   display.display();
   delay(2000);
 
-
+  // STARTUP SCREEN
   display.clearDisplay();
   display.setCursor(0, 0);
-  display.println("CALIBRATING...");
+  display.println(F("EARTHQUAKE DETECTOR"));
+  display.println(F("VERSION 1.0"));
+  display.display();
+  delay(2000);
+
+  // CALIBRATION
+  display.clearDisplay();
+  display.setCursor(0, 0);
+  display.println(F("CALIBRATING..."));
   display.display();
   delay(1000);
+
   base = baseline();
   filteredMag = base;
 
-
-  // Display baseline
+  // DISPLAY BASELINE
   display.clearDisplay();
   display.setCursor(0, 0);
-  display.println("BASELINE:");
+  display.println(F("BASELINE:"));
   display.print(base, 4);
-  display.println(" g");
+  display.println(F(" g"));
   display.display();
   delay(2000);
-
 }
 
 void loop() {
