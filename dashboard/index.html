@@ -1,0 +1,2310 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hazard Watch — Precision Telemetry Console</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            obsidian: '#0B0F17',
+            panel: '#111827',
+            panelElevated: '#131B2E',
+            seismic: '#F59E0B',
+            water: '#14B8A6',
+            coral: '#F43F5E',
+          },
+          boxShadow: {
+            instrument: '0 4px 20px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.6)',
+            glass: '0 12px 32px -4px rgba(0, 0, 0, 0.65), 0 2px 6px rgba(0, 0, 0, 0.4)',
+            pill: '0 2px 6px rgba(0, 0, 0, 0.45)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg-obsidian: #0B0F17;
+      --hairline-dark: rgba(255, 255, 255, 0.08);
+    }
+
+    body {
+      background-color: var(--bg-obsidian);
+      color: #F8FAFC;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Elevated dark scientific instrument card */
+    .instrument-card {
+      background: rgba(17, 24, 39, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.42), 0 1px 2px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Subtle precision calibration grid backdrop on top header */
+    .calibration-strip {
+      background-image: linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 24px 100%;
+    }
+
+    /* Accessible visible focus rings for dark mode */
+    button:focus-visible,
+    input:focus-visible,
+    [role="tab"]:focus-visible,
+    [tabindex]:focus-visible {
+      outline: 2px solid #38BDF8;
+      outline-offset: 2px;
+    }
+
+    /* Animated dashed vector correlation bridge */
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -24;
+      }
+    }
+    .correlation-dash {
+      animation: dashFlow 1.4s linear infinite;
+    }
+
+    /* Subtle live telemetry beacon pulse */
+    @keyframes pulseBeacon {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 0.75;
+      }
+      50% {
+        transform: scale(1.85);
+        opacity: 0;
+      }
+    }
+    .beacon-ring {
+      animation: pulseBeacon 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+
+    /* Custom dark range scrubber styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 9999px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #F8FAFC;
+      border: 2px solid #0F172A;
+      box-shadow: 0 0 0 2px rgba(248, 250, 252, 0.25), 0 2px 6px rgba(0, 0, 0, 0.6);
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #F8FAFC;
+      border: 2px solid #0F172A;
+      box-shadow: 0 0 0 2px rgba(248, 250, 252, 0.25), 0 2px 6px rgba(0, 0, 0, 0.6);
+      cursor: pointer;
+    }
+
+    /* Hide scrollbar cleanly on horizontal scenario strip while keeping scrollability */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#0B0F17] text-slate-50 selection:bg-amber-500 selection:text-slate-950">
+
+  <!-- =====================================================================
+       TOP SCIENTIFIC CONSOLE HEADER & SCENARIO SELECTOR
+  ====================================================================== -->
+  <header class="sticky top-0 z-30 bg-[#0B0F17]/90 backdrop-blur-md border-b border-white/[0.08] calibration-strip">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 space-y-3">
+      <!-- Top Row: Brand Identity, Demo Mode Pill & Assumptions Toggle -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <!-- Custom SVG Instrument Emblem -->
+          <div class="w-10 h-10 rounded-xl bg-slate-900 border border-white/15 text-amber-400 flex items-center justify-center shadow-sm shrink-0" aria-hidden="true">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+              <path d="M2 12h3.5l2-6 3.5 12 3.5-9 2 3H22" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-50">Hazard Watch</h1>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold uppercase tracking-wider bg-slate-900 text-slate-100 border border-white/15">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                Demo Mode
+              </span>
+            </div>
+            <p class="text-xs text-slate-400 font-medium">
+              Precision Telemetry Console · Assam Engineering College Viva Prototype
+            </p>
+          </div>
+        </div>
+
+        <a class="px-3 py-2 rounded-lg bg-teal-900 text-teal-100 text-xs font-bold" href="live.html">Live dashboard</a><!-- Right Controls: Sample Window & Demo Assumptions Button -->
+        <div class="flex items-center gap-2.5">
+          <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-xs font-mono text-slate-300">
+            <span class="text-slate-500">WINDOW</span>
+            <strong class="font-bold text-slate-100 tabular-nums">14:26 – 14:32 IST</strong>
+          </div>
+
+          <button
+            id="assumptions-toggle"
+            type="button"
+            aria-expanded="false"
+            aria-controls="assumptions-popover"
+            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-slate-100 border border-white/[0.12] transition-colors cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>Demo Rules</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Second Row: Interactive 6-Scenario Tablist -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1.5 border-t border-white/[0.07]">
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 shrink-0">Demo Scenario:</span>
+          <div
+            id="scenario-tablist"
+            role="tablist"
+            aria-label="Select telemetry demonstration scenario"
+            class="flex items-center gap-1 p-1 rounded-xl bg-slate-950/90 border border-white/[0.08] overflow-x-auto no-scrollbar max-w-full"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected="true"
+              data-scenario="combined"
+              class="scenario-pill px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all duration-150 cursor-pointer bg-slate-800 text-white shadow-pill border border-white/10"
+            >
+              Combined (14:28 + 14:30)
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-scenario="normal"
+              class="scenario-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer text-slate-400 hover:text-slate-100"
+            >
+              Normal
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-scenario="rapid_rise"
+              class="scenario-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer text-slate-400 hover:text-slate-100"
+            >
+              Rapid rise only
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-scenario="critical_water"
+              class="scenario-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer text-slate-400 hover:text-slate-100"
+            >
+              Critical water (≤3 cm)
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-scenario="shaking_only"
+              class="scenario-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer text-slate-400 hover:text-slate-100"
+            >
+              Shaking only
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-scenario="stale_feed"
+              class="scenario-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer text-slate-400 hover:text-slate-100"
+            >
+              Stale feed
+            </button>
+          </div>
+        </div>
+
+        <div class="text-[11px] font-mono text-slate-500 hidden xl:block">
+          Use ← / → keys on scenario tabs · Scrub charts below
+        </div>
+      </div>
+
+      <!-- Collapsible Demo Rules & Adjustable Thresholds Drawer -->
+      <div
+        id="assumptions-popover"
+        class="hidden bg-slate-900/95 border border-white/[0.1] rounded-2xl p-4 space-y-3"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-100">Adjustable Demo Assessment Assumptions</h2>
+            <p class="text-xs text-slate-400">
+              Distinct from Node 01's raw packet trend flag (<code class="font-mono text-slate-200">RISING/STEADY</code>); modifies live evaluation rules immediately.
+            </p>
+          </div>
+          <button
+            id="reset-assumptions-btn"
+            type="button"
+            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 border border-white/15 text-slate-100 hover:bg-slate-700 cursor-pointer"
+          >
+            Reset defaults
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+          <label class="bg-slate-950/80 border border-white/[0.08] rounded-xl p-3 flex flex-col gap-1.5">
+            <span class="font-bold text-slate-200">Rapid Rise Threshold (2 successive samples)</span>
+            <div class="flex items-center gap-2">
+              <input
+                id="rate-threshold-input"
+                type="number"
+                step="0.2"
+                min="0.2"
+                max="10"
+                value="2.0"
+                class="w-24 px-2.5 py-1 rounded-lg bg-slate-900 border border-white/15 font-mono font-bold text-slate-50"
+              />
+              <span class="font-mono text-slate-400">cm/min</span>
+            </div>
+          </label>
+
+          <label class="bg-slate-950/80 border border-white/[0.08] rounded-xl p-3 flex flex-col gap-1.5">
+            <span class="font-bold text-slate-200">Cross-Sensor Correlation Window</span>
+            <div class="flex items-center gap-2">
+              <input
+                id="window-threshold-input"
+                type="number"
+                step="1"
+                min="1"
+                max="30"
+                value="5"
+                class="w-24 px-2.5 py-1 rounded-lg bg-slate-900 border border-white/15 font-mono font-bold text-slate-50"
+              />
+              <span class="font-mono text-slate-400">minutes</span>
+            </div>
+          </label>
+
+          <div class="bg-slate-950/80 border border-white/[0.08] rounded-xl p-3 flex flex-col justify-center gap-1">
+            <span class="font-bold text-slate-200">Water Threat Proximity Bands</span>
+            <span class="font-mono text-[11px] text-slate-400">
+              Lvl 3: ≤3 cm · Lvl 2: &gt;3–5 cm · Lvl 1: &gt;5–10 cm
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       MAIN TELEMETRY WORKSPACE
+  ====================================================================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+
+    <!-- ===================================================================
+         PART 1: SEPARATE SCENARIO-HIGHLIGHTED SITUATION ALERT BOX
+                 (Telemetry Currency block removed; full box highlights by scenario)
+    ==================================================================== -->
+    <section
+      id="situation-banner"
+      aria-labelledby="situation-headline"
+      class="rounded-2xl overflow-hidden transition-all duration-200 bg-rose-950/60 border border-rose-500/50 shadow-instrument"
+    >
+      <!-- Top Severity Accent Strip -->
+      <div id="situation-accent-bar" class="h-1.5 bg-rose-500 w-full"></div>
+
+      <div class="p-5 sm:p-6 space-y-2.5">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span
+            id="situation-badge"
+            class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border bg-rose-500/20 text-rose-200 border-rose-400/40"
+          >
+            <span class="relative flex h-2 w-2">
+              <span id="situation-ping" class="beacon-ring absolute inline-flex h-full w-full rounded-full bg-rose-400"></span>
+              <span id="situation-dot" class="relative inline-flex rounded-full h-2 w-2 bg-rose-400"></span>
+            </span>
+            <span id="situation-badge-text">PROTOTYPE ALERT · HIGH HAZARD</span>
+          </span>
+
+          <span class="text-xs font-mono text-slate-300">
+            Assessment at <strong id="assessment-time" class="text-white font-bold tabular-nums">14:32 IST</strong>
+          </span>
+        </div>
+
+        <h2 id="situation-headline" class="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-tight">
+          Potential flash-flood conditions
+        </h2>
+
+        <p id="situation-evidence" class="text-sm sm:text-base text-slate-200 leading-relaxed font-medium max-w-4xl">
+          Sustained shaking at 14:28 IST was followed by rapid water rise at 14:30 IST (2 minutes apart).
+        </p>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         PART 2: SEPARATE SYNCHRONIZED INCIDENT TIMELINE BLOCK
+    ==================================================================== -->
+    <section aria-label="Synchronized Incident Timeline" class="instrument-card rounded-2xl px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3.5">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-slate-950 border border-white/10 text-slate-200 flex items-center justify-center font-mono text-xs font-bold shrink-0" aria-hidden="true">
+          ⇄
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-100">Synchronized Incident Timeline</h3>
+          <p class="text-xs text-slate-400">
+            Hover or drag across either trace — or use the keyboard scrubber — to inspect aligned timestamps.
+          </p>
+        </div>
+      </div>
+
+      <!-- Keyboard Scrubber & Live Crosshair Telemetry Pill -->
+      <div class="flex flex-wrap items-center gap-3 bg-slate-950/90 border border-white/[0.08] rounded-xl px-3.5 py-2">
+        <label for="timeline-scrubber" class="text-xs font-semibold text-slate-300 whitespace-nowrap">
+          Scrub:
+        </label>
+        <input
+          id="timeline-scrubber"
+          type="range"
+          min="0"
+          max="24"
+          value="24"
+          aria-label="Scrub shared timeline timestamp from 14:26 to 14:32 IST"
+          class="w-28 sm:w-40 cursor-pointer"
+        />
+        <span id="inspector-time" class="text-xs font-mono font-bold text-slate-100 bg-slate-900 px-2.5 py-0.5 rounded-md border border-white/10 tabular-nums">
+          14:32:00 IST
+        </span>
+        <div class="flex items-center gap-2 text-xs font-mono tabular-nums">
+          <span class="inline-flex items-center gap-1.5 text-amber-400 font-bold" id="inspector-seismic">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>0.005 g
+          </span>
+          <span class="text-slate-600">|</span>
+          <span class="inline-flex items-center gap-1.5 text-teal-400 font-bold" id="inspector-water">
+            <span class="w-2 h-2 rounded-full bg-teal-400"></span>7.01 cm
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         PART 3 & 4: DUAL TELEMETRY CARDS (SEISMIC VIBRATION & WATER LEVEL)
+    ==================================================================== -->
+    <section aria-label="Dual-Sensor Telemetry Charts" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+      <!-- CARD 1: SEISMIC VIBRATION (NODE 02 subtitle removed, normal bipolar seismograph waveform, Duration & Zero Crossings removed) -->
+      <article class="instrument-card rounded-2xl flex flex-col justify-between overflow-hidden">
+        <div class="p-5 sm:p-6 space-y-5">
+          <!-- Header -->
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0" aria-hidden="true">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                  <path d="M2 12h3l2-7 4 14 4-11 2 4h5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div>
+                <h3 class="text-lg font-bold text-slate-50">Seismic Vibration</h3>
+              </div>
+            </div>
+
+            <span
+              id="seismic-class-badge"
+              class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap"
+            >
+              Sustained event (14:28)
+            </span>
+          </div>
+
+          <!-- Distinct Past Window Peak vs Current Reading -->
+          <div class="grid grid-cols-2 gap-3.5 bg-slate-950/75 rounded-xl p-3.5 border border-white/[0.07]">
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                Window Peak (Past)
+              </div>
+              <div class="mt-1 flex items-baseline gap-1.5 font-mono tabular-nums">
+                <span id="seismic-peak-val" class="text-2xl sm:text-3xl font-bold text-white">0.452</span>
+                <span class="text-sm font-semibold text-slate-400">g</span>
+              </div>
+              <div id="seismic-peak-time" class="text-[11px] font-mono font-medium text-amber-400 mt-0.5">
+                Spike at 14:28 IST
+              </div>
+            </div>
+
+            <div class="border-l border-white/10 pl-3.5">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-slate-500"></span>
+                Current Vibration
+              </div>
+              <div class="mt-1 flex items-baseline gap-1.5 font-mono tabular-nums">
+                <span id="seismic-curr-val" class="text-2xl sm:text-3xl font-bold text-white">0.005</span>
+                <span class="text-sm font-semibold text-slate-400">g</span>
+              </div>
+              <div id="seismic-curr-note" class="text-[11px] font-mono text-slate-400 mt-0.5">
+                Current state: Normal
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive SVG Normal Oscillatory Seismograph Chart (-0.50g to +0.50g) -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-[11px] font-mono text-slate-400">
+              <span>SEISMOGRAPH ACCELERATION (g)</span>
+              <span>-0.50 to +0.50 g</span>
+            </div>
+            <div id="seismic-chart-wrap" class="relative w-full bg-slate-950/85 border border-white/[0.08] rounded-xl p-2.5">
+              <svg
+                id="seismic-chart"
+                viewBox="0 0 600 215"
+                class="w-full h-48 sm:h-52 overflow-visible select-none cursor-crosshair"
+                role="img"
+                aria-label="Seismograph acceleration waveform from 14:26 to 14:32 IST"
+              ></svg>
+              <!-- Floating Glassmorphic Readout Tooltip -->
+              <div
+                id="seismic-tooltip"
+                class="pointer-events-none hidden absolute top-2 right-2 z-10 bg-slate-900/95 backdrop-blur-md border border-white/15 shadow-glass rounded-lg px-2.5 py-1.5 text-[11px] font-mono tabular-nums"
+              >
+                <div class="font-bold text-slate-100" id="seismic-tt-time">14:32:00 IST</div>
+                <div class="text-amber-400 font-semibold" id="seismic-tt-val">0.005 g</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Technical Telemetry Footer (Duration & Zero Crossings removed) -->
+        <div class="bg-slate-950/75 border-t border-white/[0.07] px-5 sm:px-6 py-3.5 grid grid-cols-2 gap-4 text-xs font-mono">
+          <div>
+            <span class="text-slate-400 block text-[10px] uppercase tracking-wider">Frequency</span>
+            <strong id="seismic-freq" class="text-slate-100 font-bold tabular-nums">3.2 Hz</strong>
+          </div>
+          <div>
+            <span class="text-slate-400 block text-[10px] uppercase tracking-wider">Last Reading</span>
+            <strong id="seismic-updated" class="text-slate-100 font-bold tabular-nums">14:32 IST</strong>
+          </div>
+        </div>
+      </article>
+
+      <!-- CARD 2: NODE 01 — ARDUINO NANO · ULTRASONIC (WATER LEVEL / DISTANCE) -->
+      <article class="instrument-card rounded-2xl flex flex-col justify-between overflow-hidden">
+        <div class="p-5 sm:p-6 space-y-5">
+          <!-- Header -->
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-teal-500/15 border border-teal-500/30 text-teal-400 flex items-center justify-center shrink-0" aria-hidden="true">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                  <path d="M2 10c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 16c2-2 4-2 6 0s4 2 6 0 4-2 6 0" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div>
+                <div class="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-400">
+                  NODE 01 · ARDUINO NANO · ULTRASONIC
+                </div>
+                <h3 class="text-lg font-bold text-slate-50">Water Level (Sensor Gap)</h3>
+              </div>
+            </div>
+
+            <span
+              id="water-threat-badge"
+              class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap"
+            >
+              Threat: Level 1
+            </span>
+          </div>
+
+          <!-- Primary Readouts: Distance to Water & Rise Rate -->
+          <div class="grid grid-cols-2 gap-3.5 bg-slate-950/75 rounded-xl p-3.5 border border-white/[0.07]">
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-teal-400"></span>
+                Distance to Water
+              </div>
+              <div class="mt-1 flex items-baseline gap-1.5 font-mono tabular-nums">
+                <span id="water-gap-val" class="text-2xl sm:text-3xl font-bold text-white">7.01</span>
+                <span class="text-sm font-semibold text-slate-400">cm</span>
+              </div>
+              <div id="water-trend-label" class="text-[11px] font-mono font-semibold text-teal-400 mt-0.5">
+                Trend: Rising rapidly
+              </div>
+            </div>
+
+            <div class="border-l border-white/10 pl-3.5">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-teal-400"></span>
+                Rate of Rise
+              </div>
+              <div class="mt-1 flex items-baseline gap-1.5 font-mono tabular-nums">
+                <span id="water-rate-val" class="text-2xl sm:text-3xl font-bold text-white">+3.9</span>
+                <span class="text-sm font-semibold text-slate-400">cm/min</span>
+              </div>
+              <div class="text-[11px] font-mono text-slate-400 mt-0.5">
+                Downward slope = rising water
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive SVG Distance-to-Water Chart (Preserves 0 bottom -> 18 top orientation) -->
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-1 text-[11px] font-mono">
+              <span class="text-slate-400">SENSOR-TO-WATER DISTANCE (cm)</span>
+              <span class="font-bold text-teal-300 bg-teal-500/15 border border-teal-500/30 px-2 py-0.5 rounded-md">
+                Smaller gap = higher water
+              </span>
+            </div>
+            <div id="water-chart-wrap" class="relative w-full bg-slate-950/85 border border-white/[0.08] rounded-xl p-2.5">
+              <svg
+                id="water-chart"
+                viewBox="0 0 600 215"
+                class="w-full h-48 sm:h-52 overflow-visible select-none cursor-crosshair"
+                role="img"
+                aria-label="Distance to water chart from 14:26 to 14:32 IST showing smaller gap as water rises"
+              ></svg>
+              <!-- Floating Glassmorphic Readout Tooltip -->
+              <div
+                id="water-tooltip"
+                class="pointer-events-none hidden absolute top-2 right-2 z-10 bg-slate-900/95 backdrop-blur-md border border-white/15 shadow-glass rounded-lg px-2.5 py-1.5 text-[11px] font-mono tabular-nums"
+              >
+                <div class="font-bold text-slate-100" id="water-tt-time">14:32:00 IST</div>
+                <div class="text-teal-400 font-semibold" id="water-tt-val">7.01 cm</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Technical Telemetry Footer (Packet Flag removed) -->
+        <div class="bg-slate-950/75 border-t border-white/[0.07] px-5 sm:px-6 py-3.5 grid grid-cols-3 gap-3 text-xs font-mono">
+          <div>
+            <span class="text-slate-400 block text-[10px] uppercase tracking-wider">Sensor Status</span>
+            <strong id="water-health" class="text-emerald-400 font-bold">Sensor OK</strong>
+          </div>
+          <div>
+            <span class="text-slate-400 block text-[10px] uppercase tracking-wider">Threat Band</span>
+            <strong id="water-band" class="text-slate-100 font-bold">&gt;5–10 cm (Lvl 1)</strong>
+          </div>
+          <div>
+            <span class="text-slate-400 block text-[10px] uppercase tracking-wider">Last Reading</span>
+            <strong id="water-updated" class="text-slate-100 font-bold tabular-nums">14:32 IST</strong>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ===================================================================
+         WHY THIS ALERT? CAUSAL SEQUENCE CARD
+    ==================================================================== -->
+    <section id="why-this-alert-strip" aria-label="Why this alert" class="instrument-card rounded-2xl p-5 sm:p-6 space-y-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-slate-100">Why this alert?</span>
+          <span class="text-xs text-slate-400">— Ordered sensor sequence &amp; elapsed interval</span>
+        </div>
+        <span id="why-interval-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-slate-800 text-slate-100 border border-white/10">
+          2 minutes apart
+        </span>
+      </div>
+
+      <!-- 3-Part Visual Causal Chain Grid -->
+      <div id="causal-chain-grid" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+        <!-- Populated dynamically by renderDashboard() -->
+      </div>
+
+      <!-- Epistemic Association Disclaimer -->
+      <p class="pt-1 text-[11px] sm:text-xs text-slate-400 leading-relaxed flex items-start gap-1.5">
+        <span class="font-mono font-bold text-slate-300 shrink-0">[NOTE]</span>
+        <span>
+          Observed sequence within the configured correlation window; tabletop sensor timing does not establish physical flood causation.
+        </span>
+      </p>
+    </section>
+
+    <!-- ===================================================================
+         BENTO LOWER GRID: RECENT EVENTS, SYSTEM OVERVIEW & SAFETY GUIDANCE
+    ==================================================================== -->
+    <section aria-label="Activity Log, Hardware Health, and Safety Guidance" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- Recent Events Log (5 cols) -->
+      <article class="lg:col-span-5 instrument-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-4">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between border-b border-white/[0.08] pb-3.5">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">State Transitions (Newest First)</span>
+              <h3 class="text-lg font-bold text-slate-50">Recent Events</h3>
+            </div>
+            <span class="text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-white/[0.05] text-slate-300 border border-white/[0.07]">
+              Deduplicated
+            </span>
+          </div>
+
+          <ul id="recent-events-list" class="divide-y divide-white/[0.07] text-sm">
+            <!-- Populated dynamically by JS -->
+          </ul>
+        </div>
+
+        <div class="pt-2 border-t border-white/[0.07] text-[11px] font-mono text-slate-400">
+          Identical periodic packets are suppressed from the transition log.
+        </div>
+      </article>
+
+      <!-- Right Column (7 cols): System Overview + Context-Specific Safety Guidance -->
+      <div class="lg:col-span-7 space-y-5 flex flex-col justify-between">
+
+        <!-- System Overview (Node 01 Nano, Node 02 Uno, ESP32 Gateway separated) -->
+        <article class="instrument-card rounded-2xl p-5 sm:p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Hardware &amp; Telemetry Freshness</span>
+              <h3 class="text-lg font-bold text-slate-50">System Overview</h3>
+            </div>
+            <span class="text-[11px] font-mono font-medium px-2.5 py-1 rounded-md bg-white/[0.05] text-slate-300 border border-white/[0.07]">
+              nRF24L01 → ESP32 → Firebase RTDB
+            </span>
+          </div>
+
+          <div id="system-overview-list" class="divide-y divide-white/[0.07] text-xs">
+            <!-- Populated dynamically by JS -->
+          </div>
+
+          <!-- Separate Hardware Diagnostics Strip -->
+          <div class="bg-slate-950/75 border border-white/[0.08] rounded-xl p-3 text-xs text-slate-300 flex items-start gap-2">
+            <span class="font-mono font-bold text-slate-100 shrink-0">DIAGNOSTICS:</span>
+            <span id="hardware-diag-text">All nodes reporting nominal packet cadence via nRF24L01 to ESP32 gateway.</span>
+          </div>
+        </article>
+
+        <!-- Public Safety & Verification Guidance (Strictly separated from hardware diagnostics) -->
+        <article class="instrument-card rounded-2xl p-5 sm:p-6 space-y-3.5">
+          <div class="flex items-center gap-3">
+            <div id="guidance-icon-box" class="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Context-Specific Safety Guidance</span>
+              <h3 class="text-base font-bold text-slate-50">Verification &amp; Advisory</h3>
+            </div>
+          </div>
+
+          <p id="guidance-text" class="text-sm sm:text-base font-bold text-slate-100 bg-slate-950/80 border border-white/[0.08] rounded-xl p-4 leading-snug">
+            Verify the water reading and consult official local alerts for real-world guidance.
+          </p>
+
+          <p class="text-xs text-slate-400">
+            Tabletop electronics demonstration prototype — never substitute uncalibrated bench telemetry for official disaster management advisories.
+          </p>
+        </article>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =====================================================================
+       FOOTER
+  ====================================================================== -->
+  <footer class="border-t border-white/[0.08] bg-[#0B0F17] mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-slate-400">
+      <div>
+        <strong class="text-slate-100 font-bold">Hazard Watch</strong> · Electronics Engineering Viva Prototype · Assam Engineering College
+      </div>
+      <div class="font-mono text-slate-500">
+        All timestamps in IST · Boundary: /telemetry/{latest,history}/{water,earthquake}
+      </div>
+    </div>
+  </footer>
+
+  <!-- =====================================================================
+       APPLICATION LOGIC: FIXTURES, DATA BOUNDARY & ASSESSMENT ENGINE
+  ====================================================================== -->
+  <script>
+    /**
+     * =========================================================================
+     * 1. FUTURE TELEMETRY DATA BOUNDARY & LOCAL FIXTURES
+     * =========================================================================
+     */
+    const TIMESTAMPS = [
+      '14:26:00', '14:26:15', '14:26:30', '14:26:45',
+      '14:27:00', '14:27:15', '14:27:30', '14:27:45',
+      '14:28:00', '14:28:15', '14:28:30', '14:28:45',
+      '14:29:00', '14:29:15', '14:29:30', '14:29:45',
+      '14:30:00', '14:30:15', '14:30:30', '14:30:45',
+      '14:31:00', '14:31:15', '14:31:30', '14:31:45',
+      '14:32:00'
+    ];
+
+    const CURRENT_CLOCK_IST = '14:32';
+
+    const SCENARIO_FIXTURES = {
+      combined: {
+        gateway: {
+          status: 'Simulated',
+          lastUploadTime: '14:32 IST',
+          freshnessWords: 'Just now · 14:32 IST (Simulated)',
+          note: 'nRF24 packets bridged to Firebase RTDB fixture'
+        },
+        earthquake: {
+          nodeId: 'NODE 02 · ARDUINO UNO',
+          sensor: 'MPU6050',
+          lastReadingTime: '14:32 IST',
+          freshnessWords: 'Just now · 14:32 IST',
+          ageSeconds: 0,
+          status: 'OK',
+          eventType: 'Sustained event',
+          eventTimestamp: '14:28',
+          eventIndex: 8,
+          frequencyHz: 3.2,
+          durationMs: 15000,
+          zeroCrossings: 96,
+          series: [
+            0.004, 0.005, 0.004, 0.006,
+            0.005, 0.004, 0.005, 0.006,
+            0.452, 0.310, 0.195, 0.085,
+            0.012, 0.006, 0.005, 0.004,
+            0.005, 0.006, 0.004, 0.005,
+            0.006, 0.005, 0.004, 0.005,
+            0.005
+          ]
+        },
+        water: {
+          nodeId: 'NODE 01 · ARDUINO NANO',
+          sensor: 'Ultrasonic',
+          lastReadingTime: '14:32 IST',
+          freshnessWords: 'Just now · 14:32 IST',
+          ageSeconds: 0,
+          status: 'OK',
+          onsetTimestamp: '14:30',
+          onsetIndex: 16,
+          packetTrendFlag: 'RISING',
+          rateSeries: [
+            0.0, 0.0, 0.1, 0.0,
+            0.0, -0.1, 0.0, 0.1,
+            0.0, 0.0, 0.1, 0.0,
+            0.0, 0.0, 0.1, 0.0,
+            2.4, 3.1, 3.5, 3.7,
+            3.8, 3.9, 3.9, 3.9,
+            3.9
+          ],
+          series: [
+            14.80, 14.82, 14.78, 14.80,
+            14.81, 14.84, 14.80, 14.79,
+            14.80, 14.81, 14.79, 14.80,
+            14.82, 14.80, 14.79, 14.80,
+            14.80, 13.85, 12.88, 11.90,
+            10.92, 9.94, 8.96, 7.98,
+            7.01
+          ]
+        },
+        minorEvents: [
+          {
+            time: '14:27',
+            title: 'Tabletop tap classified as Impact (0.082 g)',
+            detail: 'Single transient impulse ignored by sustained-event rule',
+            badge: 'IMPACT',
+            tone: 'neutral'
+          }
+        ]
+      },
+
+      normal: {
+        gateway: {
+          status: 'Simulated',
+          lastUploadTime: '14:32 IST',
+          freshnessWords: 'Just now · 14:32 IST (Simulated)',
+          note: 'nRF24 packets bridged to Firebase RTDB fixture'
+        },
+        earthquake: {
+          nodeId: 'NODE 02 · ARDUINO UNO',
+          sensor: 'MPU6050',
+          lastReadingTime: '14:32 IST',
+          freshnessWords: 'Just now · 14:32 IST',
+          ageSeconds: 0,
+          status: 'OK',
+          eventType: 'Normal',
+          eventTimestamp: null,
+          eventIndex: null,
+          frequencyHz: 0.0,
+          durationMs: 0,
+          zeroCrossings: 2,
+          series: [
+            0.004, 0.005, 0.004, 0.004,
+            0.005, 0.004, 0.005, 0.004,
+            0.005, 0.004, 0.005, 0.004,
+            0.004, 0.005, 0.004, 0.005,
+            0.004, 0.005, 0.004, 0.004,
+            0.005, 0.004, 0.005, 0.004,
+            0.004
+          ]
+        },
+        water: {
+          nodeId: 'NODE 01 · ARDUINO NANO',
+          sensor: 'Ultrasonic',
+          lastReadingTime: '14:32 IST',
+          freshnessWords: 'Just now · 14:32 IST',
+          ageSeconds: 0,
+          status: 'OK',
+          onsetTimestamp: null,
+          onsetIndex: null,
+          packetTrendFlag: 'STEADY',
+          rateSeries: Array(25).fill(0.1),
+          series: [
+            14.40, 14.38, 14.39, 14.37,
+            14.36, 14.35, 14.35, 14.34,
+            14.33, 14.32, 14.31, 14.30,
+            14.30, 14.29, 14.28, 14.27,
+            14.26, 14.25, 14.25, 14.24,
+            14.23, 14.22, 14.21, 14.20,
+            14.20
+          ]
+        },
+        minorEvents: []
+      },
+
+      rapid_rise: {
+        gateway: {
+          status: 'Simulated',
+          lastUploadTime: '14:32 IST',
+          freshnessWords: 'Just now · 14:32 IST (Simulated)',
+          note: 'nRF24 packets bridged to Firebase RTDB fixture'
+        },
+        earthquake: {
+          nodeId: 'NODE 02 · ARDUINO UNO',
+          sensor: 'MPU6050',
+          lastReadingTime: '14:32 IST',
+          freshnessWords: 'Just now · 14:32 IST',
+          ageSeconds: 0,
+          status: 'OK',
+          eventType: 'Normal',
+          eventTimestamp: null,
+          eventIndex: null,
+          frequencyHz: 0.0,
+          durationMs: 0,
+          zeroCrossings: 3,
+          series: [
+            0.004, 0.004, 0.005, 0.004,
+            0.005, 0.004, 0.004, 0.005,
+            0.004, 0.005, 0.004, 0.004,
+            0.005, 0.004, 0.005, 0.004,
+            0.005, 0.004, 0.004, 0.005,
+            0.004, 0.005, 0.004, 0.004,
+            0.004
+          ]
+        },
+        water: {
+          nodeId: 'NODE 01 · ARDUINO NANO',
+          sensor: 'Ultrasonic',
+          lastReadingTime: '14:32 IST',
+          freshnessWords: 'Just now · 14:32 IST',
+          ageSeconds: 0,
+          status: 'OK',
+          onsetTimestamp: '14:30',
+          onsetIndex: 16,
+          packetTrendFlag: 'RISING',
+          rateSeries: [
+            0.0, 0.0, 0.0, 0.0,
+            0.1, 0.0, 0.0, 0.1,
+            0.0, 0.0, 0.0, 0.1,
+            0.0, 0.0, 0.1, 0.0,
+            2.3, 2.8, 3.1, 3.2,
+            3.3, 3.4, 3.4, 3.4,
+            3.4
+          ],
+          series: [
+            15.10, 15.10, 15.08, 15.10,
+            15.08, 15.09, 15.10, 15.08,
+            15.09, 15.10, 15.08, 15.09,
+            15.10, 15.09, 15.08, 15.10,
+            15.05, 14.20, 13.35, 12.50,
+            11.65, 10.80, 9.95, 9.15,
+            8.40
+          ]
+        },
+        minorEvents: []
+      },
+
+      critical_water: {
+        gateway: {
+          status: 'Simulated',
+          lastUploadTime: '14:32 IST',
+          freshnessWords: 'Just now · 14:32 IST (Simulated)',
+          note: 'nRF24 packets bridged to Firebase RTDB fixture'
+        },
+        earthquake: {
+          nodeId: 'NODE 02 · ARDUINO UNO',
+          sensor: 'MPU6050',
+          lastReadingTime: '14:32 IST',
+          freshnessWords: 'Just now · 14:32 IST',
+          ageSeconds: 0,
+          status: 'OK',
+          eventType: 'Normal',
+          eventTimestamp: null,
+          eventIndex: null,
+          frequencyHz: 0.0,
+          durationMs: 0,
+          zeroCrossings: 1,
+          series: Array(25).fill(0.004)
+        },
+        water: {
+          nodeId: 'NODE 01 · ARDUINO NANO',
+          sensor: 'Ultrasonic',
+          lastReadingTime: '14:32 IST',
+          freshnessWords: 'Just now · 14:32 IST',
+          ageSeconds: 0,
+          status: 'OK',
+          onsetTimestamp: null,
+          onsetIndex: null,
+          packetTrendFlag: 'RISING',
+          rateSeries: Array(25).fill(0.4),
+          series: [
+            4.85, 4.75, 4.65, 4.55,
+            4.45, 4.35, 4.25, 4.15,
+            4.05, 3.95, 3.85, 3.75,
+            3.65, 3.55, 3.45, 3.35,
+            3.25, 3.15, 3.05, 2.95,
+            2.85, 2.75, 2.65, 2.55,
+            2.45
+          ]
+        },
+        minorEvents: []
+      },
+
+      shaking_only: {
+        gateway: {
+          status: 'Simulated',
+          lastUploadTime: '14:32 IST',
+          freshnessWords: 'Just now · 14:32 IST (Simulated)',
+          note: 'nRF24 packets bridged to Firebase RTDB fixture'
+        },
+        earthquake: {
+          nodeId: 'NODE 02 · ARDUINO UNO',
+          sensor: 'MPU6050',
+          lastReadingTime: '14:32 IST',
+          freshnessWords: 'Just now · 14:32 IST',
+          ageSeconds: 0,
+          status: 'OK',
+          eventType: 'Sustained event',
+          eventTimestamp: '14:28',
+          eventIndex: 8,
+          frequencyHz: 2.9,
+          durationMs: 12500,
+          zeroCrossings: 74,
+          series: [
+            0.004, 0.005, 0.004, 0.088,
+            0.005, 0.004, 0.005, 0.006,
+            0.410, 0.285, 0.160, 0.065,
+            0.008, 0.005, 0.004, 0.005,
+            0.004, 0.005, 0.004, 0.005,
+            0.004, 0.005, 0.004, 0.005,
+            0.004
+          ]
+        },
+        water: {
+          nodeId: 'NODE 01 · ARDUINO NANO',
+          sensor: 'Ultrasonic',
+          lastReadingTime: '14:32 IST',
+          freshnessWords: 'Just now · 14:32 IST',
+          ageSeconds: 0,
+          status: 'OK',
+          onsetTimestamp: null,
+          onsetIndex: null,
+          packetTrendFlag: 'STEADY',
+          rateSeries: Array(25).fill(0.0),
+          series: [
+            14.02, 14.00, 14.01, 14.00,
+            13.99, 14.00, 14.01, 14.00,
+            13.98, 14.00, 14.01, 14.00,
+            14.00, 13.99, 14.00, 14.01,
+            14.00, 14.00, 13.99, 14.00,
+            14.01, 14.00, 14.00, 13.99,
+            14.00
+          ]
+        },
+        minorEvents: [
+          {
+            time: '14:26',
+            title: 'Tabletop tap classified as Impact (0.088 g)',
+            detail: 'Single impulse ignored by sustained-event rule',
+            badge: 'IMPACT',
+            tone: 'neutral'
+          }
+        ]
+      },
+
+      stale_feed: {
+        gateway: {
+          status: 'Simulated',
+          lastUploadTime: '14:32 IST',
+          freshnessWords: 'Just now · 14:32 IST (Node 02 active)',
+          note: 'Gateway active; Node 01 packets missing since 14:29 IST'
+        },
+        earthquake: {
+          nodeId: 'NODE 02 · ARDUINO UNO',
+          sensor: 'MPU6050',
+          lastReadingTime: '14:32 IST',
+          freshnessWords: 'Just now · 14:32 IST',
+          ageSeconds: 0,
+          status: 'OK',
+          eventType: 'Sustained event',
+          eventTimestamp: '14:28',
+          eventIndex: 8,
+          frequencyHz: 3.1,
+          durationMs: 14000,
+          zeroCrossings: 88,
+          series: [
+            0.004, 0.005, 0.004, 0.005,
+            0.005, 0.004, 0.005, 0.006,
+            0.425, 0.290, 0.175, 0.070,
+            0.009, 0.005, 0.004, 0.005,
+            0.004, 0.005, 0.004, 0.005,
+            0.005, 0.004, 0.005, 0.004,
+            0.005
+          ]
+        },
+        water: {
+          nodeId: 'NODE 01 · ARDUINO NANO',
+          sensor: 'Ultrasonic',
+          lastReadingTime: '14:29 IST',
+          freshnessWords: 'Stale · 3m 00s ago (14:29 IST)',
+          ageSeconds: 180,
+          status: 'STALE',
+          onsetTimestamp: null,
+          onsetIndex: null,
+          packetTrendFlag: 'UNKNOWN',
+          rateSeries: [
+            0.0, 0.0, 0.1, 0.0,
+            0.0, 0.0, 0.1, 0.0,
+            0.0, 0.0, 0.1, 0.0,
+            0.0, null, null, null,
+            null, null, null, null,
+            null, null, null, null,
+            null
+          ],
+          series: [
+            14.50, 14.48, 14.49, 14.47,
+            14.48, 14.46, 14.47, 14.45,
+            14.46, 14.45, 14.44, 14.45,
+            14.44, null, null, null,
+            null, null, null, null,
+            null, null, null, null,
+            null
+          ]
+        },
+        minorEvents: []
+      }
+    };
+
+    const TelemetryRepository = {
+      async getTelemetryBundle(scenarioKey) {
+        const fixture = SCENARIO_FIXTURES[scenarioKey] || SCENARIO_FIXTURES.combined;
+        return JSON.parse(JSON.stringify(fixture));
+      }
+    };
+
+    /**
+     * =========================================================================
+     * 2. ASSESSMENT & CORRELATION ENGINE
+     * =========================================================================
+     */
+    function classifyWaterThreat(distanceCm, status) {
+      if (status !== 'OK' || distanceCm === null || distanceCm === undefined || distanceCm < 0) {
+        return { level: null, label: 'Unavailable', band: '—', severity: 'muted' };
+      }
+      if (distanceCm <= 3.0) {
+        return { level: 3, label: 'Threat: Level 3 (Critical)', band: '≤ 3.0 cm (Lvl 3)', severity: 'coral' };
+      }
+      if (distanceCm <= 5.0) {
+        return { level: 2, label: 'Threat: Level 2 (High)', band: '> 3–5 cm (Lvl 2)', severity: 'amber' };
+      }
+      if (distanceCm <= 10.0) {
+        return { level: 1, label: 'Threat: Level 1', band: '> 5–10 cm (Lvl 1)', severity: 'amber' };
+      }
+      return { level: 0, label: 'Threat: Normal', band: '> 10 cm (Normal)', severity: 'normal' };
+    }
+
+    function evaluateHazardState(bundle, config) {
+      const { earthquake, water, minorEvents } = bundle;
+
+      const validWaterPoints = water.series
+        .map((val, idx) => ({ val, idx, time: TIMESTAMPS[idx] }))
+        .filter(p => p.val !== null && p.val !== undefined && p.val >= 0);
+
+      const lastValidWater = validWaterPoints.length > 0 ? validWaterPoints[validWaterPoints.length - 1] : null;
+      const isWaterError = water.status === 'ERROR' || water.series.includes(-1);
+      const isWaterStale = water.status === 'STALE' || water.ageSeconds > 60;
+      const isWaterFresh = water.status === 'OK' && !isWaterStale && !isWaterError && lastValidWater !== null;
+
+      const latestWaterGap = isWaterFresh ? lastValidWater.val : null;
+      const latestWaterRate = isWaterFresh ? water.rateSeries[lastValidWater.idx] : null;
+
+      let hasRapidRise = false;
+      let rapidRiseOnsetTime = water.onsetTimestamp || null;
+      if (isWaterFresh) {
+        const validRates = water.rateSeries.filter(r => r !== null && r !== undefined);
+        for (let i = 1; i < validRates.length; i++) {
+          if (validRates[i] > config.rateThresholdCmMin && validRates[i - 1] > config.rateThresholdCmMin) {
+            hasRapidRise = true;
+            break;
+          }
+        }
+      }
+
+      const waterThreat = classifyWaterThreat(latestWaterGap, isWaterFresh ? 'OK' : water.status);
+      const isCriticalWater = isWaterFresh && latestWaterGap !== null && latestWaterGap <= 3.0;
+
+      const validSeismic = earthquake.series.filter(v => v !== null && v !== undefined && v >= 0);
+      const peakSeismic = validSeismic.length ? Math.max(...validSeismic) : null;
+      const currentSeismic = validSeismic.length ? validSeismic[validSeismic.length - 1] : null;
+      const isSeismicFresh = earthquake.status === 'OK' && earthquake.ageSeconds <= 60;
+      const hasSustainedShaking = isSeismicFresh && earthquake.eventType === 'Sustained event';
+
+      let elapsedMinutes = null;
+      let withinCorrelationWindow = false;
+      if (hasSustainedShaking && hasRapidRise && earthquake.eventIndex !== null && water.onsetIndex !== null) {
+        elapsedMinutes = Math.round(Math.abs(water.onsetIndex - earthquake.eventIndex) * 0.25);
+        withinCorrelationWindow = elapsedMinutes <= config.correlationWindowMin;
+      }
+
+      let state = {
+        key: 'normal',
+        severity: 'normal', // 'coral' | 'amber' | 'normal' | 'stale'
+        badgeText: 'NORMAL CONDITIONS · PROTOTYPE',
+        headline: 'Normal conditions',
+        evidence: 'Both Node 01 (water) and Node 02 (seismic) report fresh, stable readings within normal thresholds.',
+        guidance: 'No hazard thresholds exceeded. Continue routine telemetry monitoring during the demonstration.',
+        hardwareDiag: 'All nodes reporting nominal packet cadence via nRF24L01 to ESP32 gateway.',
+        intervalBadge: 'No active sequence',
+        showCorrelationBridge: false,
+        cards: []
+      };
+
+      if (isWaterStale || isWaterError) {
+        const seismicNote = hasSustainedShaking
+          ? `Node 02 independently recorded sustained shaking (${peakSeismic.toFixed(3)} g) at ${earthquake.eventTimestamp} IST.`
+          : 'Node 02 reports normal baseline vibration.';
+
+        state = {
+          key: 'stale_feed',
+          severity: 'stale',
+          badgeText: 'STALE TELEMETRY · COMBINED ASSESSMENT UNAVAILABLE',
+          headline: hasSustainedShaking
+            ? 'Shaking detected · Combined assessment unavailable'
+            : 'Water feed stale · Combined assessment unavailable',
+          evidence: `Node 01 ultrasonic telemetry stopped at ${water.lastReadingTime} (3 min old). ${seismicNote}`,
+          guidance: 'Verify the physical ultrasonic sensor connection on Node 01 before interpreting water conditions. Consult official local alerts for real-world guidance.',
+          hardwareDiag: `Node 01 (Arduino Nano) feed is stale — last valid sample received at ${water.lastReadingTime} (3m 00s ago). Trace halted at last valid point.`,
+          intervalBadge: 'Correlation unavailable',
+          showCorrelationBridge: false,
+          cards: [
+            {
+              step: 'OBSERVATION 1 · FRESH',
+              node: 'Node 02 · Arduino Uno (MPU6050)',
+              time: earthquake.eventTimestamp ? `${earthquake.eventTimestamp} IST` : '14:32 IST',
+              detail: hasSustainedShaking
+                ? `Sustained shaking recorded (peak ${peakSeismic.toFixed(3)} g, ${earthquake.frequencyHz.toFixed(1)} Hz). Feed is live.`
+                : 'Seismic baseline normal (0.005 g). Feed is live.',
+              tone: hasSustainedShaking ? 'amber' : 'neutral'
+            },
+            {
+              step: 'OBSERVATION 2 · STALE',
+              node: 'Node 01 · Arduino Nano (Ultrasonic)',
+              time: `${water.lastReadingTime} (3m ago)`,
+              detail: 'Telemetry timeout — no packets received after 14:29 IST. Water level and rise rate are unavailable.',
+              tone: 'stale'
+            },
+            {
+              step: 'ASSOCIATION · UNAVAILABLE',
+              node: 'Correlation Engine',
+              time: '14:32 IST',
+              detail: 'Cross-sensor correlation suspended until fresh Node 01 ultrasonic packets resume.',
+              tone: 'stale'
+            }
+          ]
+        };
+      } else if (hasSustainedShaking && hasRapidRise && withinCorrelationWindow) {
+        const critExtra = isCriticalWater ? ` Water gap has also crossed critical Level 3 (${latestWaterGap.toFixed(2)} cm).` : '';
+        state = {
+          key: 'combined',
+          severity: 'coral',
+          badgeText: 'PROTOTYPE ALERT · HIGH HAZARD',
+          headline: 'Potential flash-flood conditions',
+          evidence: `Sustained shaking at ${earthquake.eventTimestamp} IST was followed by rapid water rise at ${rapidRiseOnsetTime} IST (${elapsedMinutes} minutes apart).${critExtra}`,
+          guidance: 'Verify the water reading and consult official local alerts for real-world guidance.',
+          hardwareDiag: 'All nodes reporting nominal packet cadence via nRF24L01 to ESP32 gateway.',
+          intervalBadge: `${elapsedMinutes} minutes apart`,
+          showCorrelationBridge: true,
+          cards: [
+            {
+              step: 'OBSERVATION 1 · SEISMIC',
+              node: 'Node 02 · Arduino Uno (MPU6050)',
+              time: `${earthquake.eventTimestamp} IST`,
+              detail: `Sustained shaking recorded: ${peakSeismic.toFixed(3)} g window peak at ${earthquake.frequencyHz.toFixed(1)} Hz.`,
+              tone: 'amber'
+            },
+            {
+              step: 'OBSERVATION 2 · WATER',
+              node: 'Node 01 · Arduino Nano (Ultrasonic)',
+              time: `${rapidRiseOnsetTime} IST`,
+              detail: `Rapid water rise onset: gap narrowed to ${latestWaterGap.toFixed(2)} cm at +${latestWaterRate.toFixed(1)} cm/min (${waterThreat.label}).`,
+              tone: 'teal'
+            },
+            {
+              step: 'ASSOCIATION · SEQUENCE',
+              node: 'Time-Window Correlation',
+              time: `${elapsedMinutes} minutes apart`,
+              detail: `Water rise began ${elapsedMinutes} min after shaking (within ≤ ${config.correlationWindowMin} min demo correlation window).`,
+              tone: 'coral'
+            }
+          ]
+        };
+      } else if (isCriticalWater) {
+        state = {
+          key: 'critical_water',
+          severity: 'coral',
+          badgeText: 'PROTOTYPE ALERT · CRITICAL LEVEL',
+          headline: 'Critical water level',
+          evidence: `Sensor-to-water gap reached ${latestWaterGap.toFixed(2)} cm (≤ 3.0 cm Level 3 threshold) at 14:32 IST${hasRapidRise ? ` with rapid rise (+${latestWaterRate.toFixed(1)} cm/min)` : ''}.`,
+          guidance: 'Verify the water reading and consult official local alerts for real-world guidance.',
+          hardwareDiag: 'All nodes reporting nominal packet cadence via nRF24L01 to ESP32 gateway.',
+          intervalBadge: 'Gap ≤ 3.0 cm (Level 3)',
+          showCorrelationBridge: false,
+          cards: [
+            {
+              step: 'OBSERVATION 1 · CRITICAL GAP',
+              node: 'Node 01 · Arduino Nano (Ultrasonic)',
+              time: '14:32 IST',
+              detail: `Ultrasonic gap narrowed to ${latestWaterGap.toFixed(2)} cm, crossing the ≤ 3.0 cm Threat Level 3 threshold.`,
+              tone: 'coral'
+            },
+            {
+              step: 'OBSERVATION 2 · SEISMIC',
+              node: 'Node 02 · Arduino Uno (MPU6050)',
+              time: '14:32 IST',
+              detail: `Seismic sensor remains quiet (${currentSeismic.toFixed(3)} g). Critical water alerts trigger independently.`,
+              tone: 'neutral'
+            },
+            {
+              step: 'ASSOCIATION · THRESHOLD',
+              node: 'Proximity Rule',
+              time: 'Level 3 Active',
+              detail: `Rise rate is +${latestWaterRate.toFixed(1)} cm/min; proximity threshold ≤ 3.0 cm satisfied.`,
+              tone: 'coral'
+            }
+          ]
+        };
+      } else if (hasRapidRise) {
+        state = {
+          key: 'rapid_rise',
+          severity: 'amber',
+          badgeText: 'PROTOTYPE ALERT · RAPID WATER RISE',
+          headline: 'Rapid water rise detected',
+          evidence: `Node 01 measured consecutive rise rates above ${config.rateThresholdCmMin.toFixed(1)} cm/min starting at ${rapidRiseOnsetTime} IST (now +${latestWaterRate.toFixed(1)} cm/min, gap ${latestWaterGap.toFixed(2)} cm).`,
+          guidance: 'Verify the water reading and monitor for continued level increase; consult official local alerts for real-world guidance.',
+          hardwareDiag: 'All nodes reporting nominal packet cadence via nRF24L01 to ESP32 gateway.',
+          intervalBadge: `Rate > ${config.rateThresholdCmMin.toFixed(1)} cm/min`,
+          showCorrelationBridge: false,
+          cards: [
+            {
+              step: 'OBSERVATION 1 · WATER RATE',
+              node: 'Node 01 · Arduino Nano (Ultrasonic)',
+              time: `${rapidRiseOnsetTime} IST`,
+              detail: `Successive rate estimates exceeded ${config.rateThresholdCmMin.toFixed(1)} cm/min, reaching +${latestWaterRate.toFixed(1)} cm/min (gap ${latestWaterGap.toFixed(2)} cm).`,
+              tone: 'teal'
+            },
+            {
+              step: 'OBSERVATION 2 · SEISMIC',
+              node: 'Node 02 · Arduino Uno (MPU6050)',
+              time: '14:32 IST',
+              detail: `Seismic node is quiet (${currentSeismic.toFixed(3)} g). Rapid water rise triggers independently of shaking.`,
+              tone: 'neutral'
+            },
+            {
+              step: 'ASSOCIATION · SINGLE-NODE',
+              node: 'Rate-of-Rise Rule',
+              time: 'Active since 14:30',
+              detail: `Two consecutive independent rate samples exceeded ${config.rateThresholdCmMin.toFixed(1)} cm/min.`,
+              tone: 'amber'
+            }
+          ]
+        };
+      } else if (hasSustainedShaking) {
+        state = {
+          key: 'shaking_only',
+          severity: 'amber',
+          badgeText: 'SEISMIC EVENT · WATER STABLE',
+          headline: 'Shaking detected · Water stable',
+          evidence: `Sustained shaking (${peakSeismic.toFixed(3)} g peak) was recorded at ${earthquake.eventTimestamp} IST, while water gap held steady at ${latestWaterGap.toFixed(2)} cm.`,
+          guidance: 'Inspect sensor mounting on the demonstration rig and monitor Node 01 for any delayed water-level change.',
+          hardwareDiag: 'All nodes reporting nominal packet cadence via nRF24L01 to ESP32 gateway.',
+          intervalBadge: 'Seismic only (Water steady)',
+          showCorrelationBridge: false,
+          cards: [
+            {
+              step: 'OBSERVATION 1 · SEISMIC',
+              node: 'Node 02 · Arduino Uno (MPU6050)',
+              time: `${earthquake.eventTimestamp} IST`,
+              detail: `Sustained shaking recorded: ${peakSeismic.toFixed(3)} g peak at ${earthquake.frequencyHz.toFixed(1)} Hz.`,
+              tone: 'amber'
+            },
+            {
+              step: 'OBSERVATION 2 · WATER',
+              node: 'Node 01 · Arduino Nano (Ultrasonic)',
+              time: '14:26 – 14:32 IST',
+              detail: `Distance to water remained steady at ${latestWaterGap.toFixed(2)} cm (+${latestWaterRate.toFixed(1)} cm/min) with no rise trend.`,
+              tone: 'teal'
+            },
+            {
+              step: 'ASSOCIATION · UNCORRELATED',
+              node: 'Single-Sensor Event',
+              time: '4 min elapsed',
+              detail: 'No subsequent water-level rise observed following the 14:28 IST seismic event.',
+              tone: 'neutral'
+            }
+          ]
+        };
+      } else {
+        state.cards = [
+          {
+            step: 'OBSERVATION 1 · SEISMIC',
+            node: 'Node 02 · Arduino Uno (MPU6050)',
+            time: '14:26 – 14:32 IST',
+            detail: `Baseline vibration only (peak ${peakSeismic.toFixed(3)} g, current ${currentSeismic.toFixed(3)} g). No sustained seismic events.`,
+            tone: 'neutral'
+          },
+          {
+            step: 'OBSERVATION 2 · WATER',
+            node: 'Node 01 · Arduino Nano (Ultrasonic)',
+            time: '14:26 – 14:32 IST',
+            detail: `Sensor-to-water gap steady at ${latestWaterGap.toFixed(2)} cm (+${latestWaterRate.toFixed(1)} cm/min), well above the 10 cm normal threshold.`,
+            tone: 'teal'
+          },
+          {
+            step: 'ASSOCIATION · NOMINAL',
+            node: 'System Status',
+            time: '14:32 IST',
+            detail: 'Both nodes fresh and operating within normal baseline parameters.',
+            tone: 'neutral'
+          }
+        ];
+      }
+
+      const events = buildDeduplicatedEvents({
+        state,
+        earthquake,
+        water,
+        peakSeismic,
+        latestWaterGap,
+        latestWaterRate,
+        waterThreat,
+        hasSustainedShaking,
+        hasRapidRise,
+        isCriticalWater,
+        isWaterStale,
+        minorEvents
+      });
+
+      return {
+        state,
+        metrics: {
+          peakSeismic,
+          currentSeismic,
+          isSeismicFresh,
+          latestWaterGap,
+          latestWaterRate,
+          isWaterFresh,
+          isWaterStale,
+          isWaterError,
+          waterThreat,
+          hasRapidRise,
+          hasSustainedShaking,
+          elapsedMinutes
+        },
+        events
+      };
+    }
+
+    function buildDeduplicatedEvents(ctx) {
+      const raw = [
+        {
+          time: '14:26',
+          order: 1,
+          title: 'Monitoring window opened',
+          detail: 'Node 01 (Nano) & Node 02 (Uno) telemetry stream initialized',
+          badge: 'WINDOW',
+          tone: 'neutral'
+        }
+      ];
+
+      if (ctx.minorEvents && ctx.minorEvents.length) {
+        ctx.minorEvents.forEach(ev => {
+          raw.push({
+            time: ev.time,
+            order: 2,
+            title: ev.title,
+            detail: ev.detail,
+            badge: ev.badge || 'IMPACT',
+            tone: ev.tone || 'neutral'
+          });
+        });
+      }
+
+      if (ctx.hasSustainedShaking) {
+        raw.push({
+          time: ctx.earthquake.eventTimestamp || '14:28',
+          order: 3,
+          title: 'Sustained shaking recorded',
+          detail: `Node 02 peak ${ctx.peakSeismic.toFixed(3)} g · ${ctx.earthquake.frequencyHz.toFixed(1)} Hz`,
+          badge: 'SEISMIC',
+          tone: 'amber'
+        });
+      }
+
+      if (ctx.isWaterStale) {
+        raw.push({
+          time: '14:30',
+          order: 4,
+          title: 'Node 01 telemetry became stale',
+          detail: `No ultrasonic packets after ${ctx.water.lastReadingTime}`,
+          badge: 'STALE',
+          tone: 'stale'
+        });
+      }
+
+      if (ctx.hasRapidRise && !ctx.isWaterStale) {
+        raw.push({
+          time: ctx.water.onsetTimestamp || '14:30',
+          order: 4,
+          title: 'Water began rising rapidly',
+          detail: `Rate exceeded threshold (+${ctx.latestWaterRate.toFixed(1)} cm/min); gap narrowing`,
+          badge: 'WATER',
+          tone: 'teal'
+        });
+      }
+
+      if (!ctx.isWaterStale && ctx.waterThreat.level >= 1) {
+        raw.push({
+          time: ctx.isCriticalWater ? '14:31' : '14:32',
+          order: 5,
+          title: `Water crossed ${ctx.waterThreat.label}`,
+          detail: `Distance to water reached ${ctx.latestWaterGap.toFixed(2)} cm (${ctx.waterThreat.band})`,
+          badge: `LVL ${ctx.waterThreat.level}`,
+          tone: ctx.waterThreat.level === 3 ? 'coral' : 'amber'
+        });
+      }
+
+      raw.push({
+        time: '14:32',
+        order: 6,
+        title: ctx.state.headline,
+        detail: ctx.state.badgeText,
+        badge: 'STATUS',
+        tone: ctx.state.severity
+      });
+
+      const seen = new Set();
+      return raw
+        .sort((a, b) => b.order - a.order)
+        .filter(item => {
+          const k = `${item.time}|${item.title}`;
+          if (seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        });
+    }
+
+    /**
+     * =========================================================================
+     * 3. SVG DUAL-CHART RENDERER (Normal Seismograph + Water Distance Trace)
+     * =========================================================================
+     */
+    const CHART_BOX = {
+      width: 600,
+      height: 215,
+      padLeft: 48,
+      padRight: 18,
+      padTop: 24,
+      padBottom: 28
+    };
+
+    function getPlotGeometry() {
+      const plotW = CHART_BOX.width - CHART_BOX.padLeft - CHART_BOX.padRight;
+      const plotH = CHART_BOX.height - CHART_BOX.padTop - CHART_BOX.padBottom;
+      return {
+        ...CHART_BOX,
+        plotW,
+        plotH,
+        xForIndex: (idx) => CHART_BOX.padLeft + (idx / (TIMESTAMPS.length - 1)) * plotW,
+        yForValue: (val, minVal, maxVal) => {
+          const ratio = (val - minVal) / (maxVal - minVal);
+          return CHART_BOX.padTop + plotH - ratio * plotH;
+        }
+      };
+    }
+
+    /**
+     * Renders a normal bipolar oscillatory seismograph (-0.50 g to +0.50 g)
+     * with positive & negative waveform deflections centered around 0.00 g.
+     */
+    function renderSeismicChart(earthquake, selectedIndex, showCorrelationBridge) {
+      const svg = document.getElementById('seismic-chart');
+      if (!svg) return;
+      const g = getPlotGeometry();
+      const minY = -0.50;
+      const maxY = 0.50;
+      const yTicks = [-0.50, -0.25, 0.00, 0.25, 0.50];
+      const xTickIndices = [0, 4, 8, 12, 16, 20, 24];
+
+      let html = '';
+
+      // Horizontal gridlines + center 0.00 g zero-reference line
+      yTicks.forEach(tick => {
+        const y = g.yForValue(tick, minY, maxY);
+        const isZero = Math.abs(tick) < 0.0001;
+        const label = tick > 0 ? `+${tick.toFixed(2)}` : tick.toFixed(2);
+        html += `
+          <line x1="${g.padLeft}" y1="${y}" x2="${g.width - g.padRight}" y2="${y}"
+                stroke="${isZero ? 'rgba(248, 250, 252, 0.22)' : 'rgba(255, 255, 255, 0.06)'}"
+                stroke-width="${isZero ? '1.2' : '1'}" />
+          <text x="${g.padLeft - 8}" y="${y + 4}" text-anchor="end"
+                fill="${isZero ? '#CBD5E1' : '#64748B'}" font-family="JetBrains Mono, monospace" font-size="10.5">
+            ${label}
+          </text>
+        `;
+      });
+
+      // Vertical time ticks
+      xTickIndices.forEach(idx => {
+        const x = g.xForIndex(idx);
+        const label = TIMESTAMPS[idx].slice(0, 5);
+        html += `
+          <line x1="${x}" y1="${g.padTop}" x2="${x}" y2="${g.height - g.padBottom}"
+                stroke="rgba(255, 255, 255, 0.04)" stroke-width="1" />
+          <text x="${x}" y="${g.height - 8}" text-anchor="middle"
+                fill="#64748B" font-family="JetBrains Mono, monospace" font-size="11">
+            ${label}
+          </text>
+        `;
+      });
+
+      // Animated vector dashed correlation bridge between 14:28 (idx 8) and 14:30 (idx 16)
+      if (showCorrelationBridge) {
+        const x1428 = g.xForIndex(8);
+        const x1430 = g.xForIndex(16);
+        const bridgeY = g.padTop + 10;
+        html += `
+          <rect x="${x1428}" y="${g.padTop}" width="${x1430 - x1428}" height="${g.plotH}"
+                fill="rgba(244, 63, 94, 0.09)" />
+          <line x1="${x1428}" y1="${bridgeY}" x2="${x1430}" y2="${bridgeY}"
+                stroke="#FB7185" stroke-width="1.6" stroke-dasharray="5 4" class="correlation-dash" />
+          <circle cx="${x1428}" cy="${bridgeY}" r="3" fill="#F59E0B" />
+          <circle cx="${x1430}" cy="${bridgeY}" r="3" fill="#14B8A6" />
+          <text x="${(x1428 + x1430) / 2}" y="${bridgeY - 5}" text-anchor="middle"
+                fill="#FDA4AF" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700">
+            2 min lag →
+          </text>
+        `;
+      }
+
+      // Sustained shaking marker at 14:28
+      if (earthquake.eventIndex !== null && earthquake.eventType === 'Sustained event') {
+        const ex = g.xForIndex(earthquake.eventIndex);
+        html += `
+          <line x1="${ex}" y1="${g.padTop}" x2="${ex}" y2="${g.height - g.padBottom}"
+                stroke="#F59E0B" stroke-width="1.5" stroke-dasharray="4 3" />
+          <rect x="${ex + 6}" y="${g.padTop + 20}" width="122" height="19" rx="5" fill="rgba(245, 158, 11, 0.16)" stroke="rgba(245, 158, 11, 0.45)" />
+          <text x="${ex + 12}" y="${g.padTop + 33}" fill="#FCD34D"
+                font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">
+            Sustained shaking
+          </text>
+        `;
+      }
+
+      // Generate high-resolution bipolar seismograph trace bounded by the envelope of g readings
+      const wavePoints = [];
+      const upperEnvelope = [];
+      const lowerEnvelope = [];
+      const subSteps = 10; // 10 oscillatory samples per 15s interval for authentic seismogram trace
+
+      for (let i = 0; i < earthquake.series.length - 1; i++) {
+        const a0 = Math.max(0, earthquake.series[i] || 0);
+        const a1 = Math.max(0, earthquake.series[i + 1] || 0);
+        const x0 = g.xForIndex(i);
+        const x1 = g.xForIndex(i + 1);
+
+        for (let s = 0; s < subSteps; s++) {
+          const t = s / subSteps;
+          const x = x0 + (x1 - x0) * t;
+          // Smooth envelope interpolation with realistic seismograph oscillation
+          const amp = a0 * (1 - t) + a1 * t;
+          const phase = (i * subSteps + s) * 1.95;
+          // Combine primary P/S wave frequency with subtle harmonic carrier
+          const carrier = Math.sin(phase) * 0.78 + Math.cos(phase * 2.3) * 0.22;
+          // Ensure peak sample at index 8 hits exact +a0 deflection
+          const signedVal = (s === 0) ? (i % 2 === 0 ? a0 : -a0) : amp * carrier;
+          const clamped = Math.max(minY, Math.min(maxY, signedVal));
+          wavePoints.push(`${x.toFixed(1)},${g.yForValue(clamped, minY, maxY).toFixed(1)}`);
+          upperEnvelope.push(`${x.toFixed(1)},${g.yForValue(Math.min(maxY, amp), minY, maxY).toFixed(1)}`);
+          lowerEnvelope.unshift(`${x.toFixed(1)},${g.yForValue(Math.max(minY, -amp), minY, maxY).toFixed(1)}`);
+        }
+      }
+
+      // Final point at index 24
+      const lastIdx = earthquake.series.length - 1;
+      const lastAmp = Math.max(0, earthquake.series[lastIdx] || 0);
+      const lastX = g.xForIndex(lastIdx);
+      wavePoints.push(`${lastX.toFixed(1)},${g.yForValue(lastAmp, minY, maxY).toFixed(1)}`);
+      upperEnvelope.push(`${lastX.toFixed(1)},${g.yForValue(lastAmp, minY, maxY).toFixed(1)}`);
+      lowerEnvelope.unshift(`${lastX.toFixed(1)},${g.yForValue(-lastAmp, minY, maxY).toFixed(1)}`);
+
+      // Translucent peak-to-peak g envelope ribbon + sharp amber seismograph trace
+      html += `
+        <polygon points="${upperEnvelope.join(' ')} ${lowerEnvelope.join(' ')}"
+                 fill="rgba(245, 158, 11, 0.14)" />
+        <polyline points="${wavePoints.join(' ')}" fill="none" stroke="#F59E0B" stroke-width="2"
+                  stroke-linejoin="round" stroke-linecap="round" />
+      `;
+
+      // Highlight peak g point on the seismograph
+      let peakIdx = 0;
+      let peakVal = -1;
+      earthquake.series.forEach((v, idx) => {
+        if (v !== null && v > peakVal) {
+          peakVal = v;
+          peakIdx = idx;
+        }
+      });
+      if (peakVal > 0.05) {
+        const px = g.xForIndex(peakIdx);
+        const py = g.yForValue(Math.min(maxY, peakVal), minY, maxY);
+        html += `
+          <circle cx="${px}" cy="${py}" r="4.5" fill="#F59E0B" stroke="#0B0F17" stroke-width="1.8" />
+        `;
+      }
+
+      // Interactive scrub crosshair
+      const selX = g.xForIndex(selectedIndex);
+      const selAmp = earthquake.series[selectedIndex];
+      html += `
+        <line x1="${selX}" y1="${g.padTop}" x2="${selX}" y2="${g.height - g.padBottom}"
+              stroke="#F8FAFC" stroke-width="1.25" stroke-dasharray="2 2" />
+      `;
+      if (selAmp !== null && selAmp !== undefined && selAmp >= 0) {
+        const signedSel = selectedIndex % 2 === 0 ? selAmp : -selAmp;
+        const selY = g.yForValue(Math.max(minY, Math.min(maxY, signedSel)), minY, maxY);
+        html += `
+          <circle cx="${selX}" cy="${selY}" r="5" fill="#F8FAFC" stroke="#0B0F17" stroke-width="2" />
+        `;
+      }
+
+      svg.innerHTML = html;
+    }
+
+    function renderWaterChart(water, selectedIndex, showCorrelationBridge) {
+      const svg = document.getElementById('water-chart');
+      if (!svg) return;
+      const g = getPlotGeometry();
+
+      // CRITICAL GRAPH RULE:
+      // Y-axis plots actual DISTANCE TO WATER (cm), 0 at bottom -> 18 at top.
+      // As water rises, distance shrinks and the line slopes DOWNWARD.
+      const minY = 0;
+      const maxY = 18;
+      const yTicks = [0, 9, 18];
+      const xTickIndices = [0, 4, 8, 12, 16, 20, 24];
+
+      let html = '';
+
+      // Critical <= 3 cm threshold band near bottom of distance scale
+      const y3cm = g.yForValue(3, minY, maxY);
+      const y0cm = g.yForValue(0, minY, maxY);
+      html += `
+        <rect x="${g.padLeft}" y="${y3cm}" width="${g.plotW}" height="${y0cm - y3cm}"
+              fill="rgba(244, 63, 94, 0.14)" />
+        <line x1="${g.padLeft}" y1="${y3cm}" x2="${g.width - g.padRight}" y2="${y3cm}"
+              stroke="rgba(251, 113, 133, 0.5)" stroke-width="1" stroke-dasharray="3 3" />
+        <text x="${g.width - g.padRight - 6}" y="${y0cm - 5}" text-anchor="end"
+              fill="#FDA4AF" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700">
+          ≤ 3 cm Critical (Lvl 3)
+        </text>
+      `;
+
+      // Horizontal gridlines
+      yTicks.forEach(tick => {
+        const y = g.yForValue(tick, minY, maxY);
+        html += `
+          <line x1="${g.padLeft}" y1="${y}" x2="${g.width - g.padRight}" y2="${y}"
+                stroke="rgba(255, 255, 255, 0.06)" stroke-width="1" />
+          <text x="${g.padLeft - 8}" y="${y + 4}" text-anchor="end"
+                fill="#64748B" font-family="JetBrains Mono, monospace" font-size="11">
+            ${tick}
+          </text>
+        `;
+      });
+
+      // Vertical time ticks
+      xTickIndices.forEach(idx => {
+        const x = g.xForIndex(idx);
+        const label = TIMESTAMPS[idx].slice(0, 5);
+        html += `
+          <line x1="${x}" y1="${g.padTop}" x2="${x}" y2="${g.height - g.padBottom}"
+                stroke="rgba(255, 255, 255, 0.04)" stroke-width="1" />
+          <text x="${x}" y="${g.height - 8}" text-anchor="middle"
+                fill="#64748B" font-family="JetBrains Mono, monospace" font-size="11">
+            ${label}
+          </text>
+        `;
+      });
+
+      // Animated vector dashed correlation bridge between 14:28 (idx 8) and 14:30 (idx 16)
+      if (showCorrelationBridge) {
+        const x1428 = g.xForIndex(8);
+        const x1430 = g.xForIndex(16);
+        const bridgeY = g.padTop + 10;
+        html += `
+          <rect x="${x1428}" y="${g.padTop}" width="${x1430 - x1428}" height="${g.plotH}"
+                fill="rgba(244, 63, 94, 0.09)" />
+          <line x1="${x1428}" y1="${bridgeY}" x2="${x1430}" y2="${bridgeY}"
+                stroke="#FB7185" stroke-width="1.6" stroke-dasharray="5 4" class="correlation-dash" />
+          <circle cx="${x1428}" cy="${bridgeY}" r="3" fill="#F59E0B" />
+          <circle cx="${x1430}" cy="${bridgeY}" r="3" fill="#14B8A6" />
+          <text x="${(x1428 + x1430) / 2}" y="${bridgeY - 5}" text-anchor="middle"
+                fill="#FDA4AF" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700">
+            14:28 → 14:30
+          </text>
+        `;
+      }
+
+      // Rapid rise onset marker at 14:30
+      if (water.onsetIndex !== null && water.status === 'OK') {
+        const ox = g.xForIndex(water.onsetIndex);
+        html += `
+          <line x1="${ox}" y1="${g.padTop}" x2="${ox}" y2="${g.height - g.padBottom}"
+                stroke="#14B8A6" stroke-width="1.5" stroke-dasharray="4 3" />
+          <rect x="${ox + 6}" y="${g.padTop + 20}" width="110" height="19" rx="5" fill="rgba(20, 184, 166, 0.16)" stroke="rgba(20, 184, 166, 0.45)" />
+          <text x="${ox + 12}" y="${g.padTop + 33}" fill="#5EEAD4"
+                font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">
+            Rapid rise onset
+          </text>
+        `;
+      }
+
+      // Filter valid points ONLY (never chart -1 sentinel or null)
+      const pts = [];
+      water.series.forEach((val, idx) => {
+        if (val !== null && val !== undefined && val >= 0) {
+          pts.push({ x: g.xForIndex(idx), y: g.yForValue(Math.min(val, maxY), minY, maxY), idx, val });
+        }
+      });
+
+      if (pts.length > 1) {
+        const polyPoints = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+        const baseY = g.yForValue(0, minY, maxY).toFixed(1);
+        const areaPoints = `${pts[0].x.toFixed(1)},${baseY} ${polyPoints} ${pts[pts.length - 1].x.toFixed(1)},${baseY}`;
+
+        html += `
+          <defs>
+            <linearGradient id="waterAreaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#14B8A6" stop-opacity="0.28" />
+              <stop offset="100%" stop-color="#14B8A6" stop-opacity="0.01" />
+            </linearGradient>
+          </defs>
+          <polygon points="${areaPoints}" fill="url(#waterAreaGrad)" />
+          <polyline points="${polyPoints}" fill="none" stroke="#14B8A6" stroke-width="2.6"
+                    stroke-linejoin="round" stroke-linecap="round" />
+        `;
+      }
+
+      if (water.status === 'STALE' && pts.length > 0) {
+        const lastPt = pts[pts.length - 1];
+        html += `
+          <line x1="${lastPt.x}" y1="${g.padTop}" x2="${lastPt.x}" y2="${g.height - g.padBottom}"
+                stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="3 3" />
+          <circle cx="${lastPt.x}" cy="${lastPt.y}" r="5" fill="#94A3B8" stroke="#0B0F17" stroke-width="2" />
+          <rect x="${lastPt.x + 8}" y="${lastPt.y - 12}" width="134" height="20" rx="5" fill="#1E293B" stroke="#64748B" />
+          <text x="${lastPt.x + 14}" y="${lastPt.y + 1}" fill="#E2E8F0"
+                font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">
+            Last valid (${water.lastReadingTime})
+          </text>
+        `;
+      } else if (pts.length > 0) {
+        const endPt = pts[pts.length - 1];
+        html += `
+          <circle cx="${endPt.x}" cy="${endPt.y}" r="4.5" fill="#14B8A6" stroke="#0B0F17" stroke-width="1.8" />
+        `;
+      }
+
+      // Interactive scrub crosshair
+      const selX = g.xForIndex(selectedIndex);
+      const selPt = pts.find(p => p.idx === selectedIndex);
+      html += `
+        <line x1="${selX}" y1="${g.padTop}" x2="${selX}" y2="${g.height - g.padBottom}"
+              stroke="#F8FAFC" stroke-width="1.25" stroke-dasharray="2 2" />
+      `;
+      if (selPt) {
+        html += `
+          <circle cx="${selPt.x}" cy="${selPt.y}" r="5" fill="#F8FAFC" stroke="#0B0F17" stroke-width="2" />
+        `;
+      }
+
+      svg.innerHTML = html;
+    }
+
+    /**
+     * =========================================================================
+     * 4. UI STATE & INTERACTION CONTROLLER
+     * =========================================================================
+     */
+    const appState = {
+      scenario: 'combined',
+      selectedIndex: 24,
+      showBridge: true,
+      config: {
+        rateThresholdCmMin: 2.0,
+        correlationWindowMin: 5
+      },
+      currentBundle: null
+    };
+
+    function updateInspectorReadout() {
+      const idx = appState.selectedIndex;
+      const bundle = appState.currentBundle;
+      if (!bundle) return;
+
+      const tsLabel = `${TIMESTAMPS[idx]} IST`;
+      document.getElementById('inspector-time').textContent = tsLabel;
+
+      const sVal = bundle.earthquake.series[idx];
+      const sText = (sVal !== null && sVal !== undefined && sVal >= 0) ? `${sVal.toFixed(3)} g` : '—';
+      document.getElementById('inspector-seismic').innerHTML =
+        `<span class="w-2 h-2 rounded-full bg-amber-400"></span>${sText}`;
+
+      const wVal = bundle.water.series[idx];
+      const wText = (wVal !== null && wVal !== undefined && wVal >= 0) ? `${wVal.toFixed(2)} cm` : '— (Stale)';
+      document.getElementById('inspector-water').innerHTML =
+        `<span class="w-2 h-2 rounded-full bg-teal-400"></span>${wText}`;
+
+      // Update floating glassmorphic tooltips
+      document.getElementById('seismic-tt-time').textContent = tsLabel;
+      document.getElementById('seismic-tt-val').textContent = sText;
+      document.getElementById('water-tt-time').textContent = tsLabel;
+      document.getElementById('water-tt-val').textContent = wText;
+
+      renderSeismicChart(bundle.earthquake, idx, appState.showBridge);
+      renderWaterChart(bundle.water, idx, appState.showBridge);
+    }
+
+    /**
+     * Highlights the entire standalone Situation Alert Box with the active scenario's color
+     */
+    function applySeverityChrome(severity) {
+      const banner = document.getElementById('situation-banner');
+      const accentBar = document.getElementById('situation-accent-bar');
+      const badge = document.getElementById('situation-badge');
+      const ping = document.getElementById('situation-ping');
+      const dot = document.getElementById('situation-dot');
+      const guidanceIcon = document.getElementById('guidance-icon-box');
+
+      banner.className = 'rounded-2xl overflow-hidden transition-all duration-200 shadow-instrument border';
+      badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border';
+
+      if (severity === 'coral') {
+        banner.classList.add('bg-rose-950/65', 'border-rose-500/50');
+        accentBar.className = 'h-1.5 bg-rose-500 w-full';
+        badge.classList.add('bg-rose-500/20', 'text-rose-200', 'border-rose-400/40');
+        ping.className = 'beacon-ring absolute inline-flex h-full w-full rounded-full bg-rose-400';
+        dot.className = 'relative inline-flex rounded-full h-2 w-2 bg-rose-400';
+        guidanceIcon.className = 'w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center shrink-0';
+      } else if (severity === 'amber') {
+        banner.classList.add('bg-amber-950/55', 'border-amber-500/50');
+        accentBar.className = 'h-1.5 bg-amber-500 w-full';
+        badge.classList.add('bg-amber-500/20', 'text-amber-200', 'border-amber-400/40');
+        ping.className = 'beacon-ring absolute inline-flex h-full w-full rounded-full bg-amber-400';
+        dot.className = 'relative inline-flex rounded-full h-2 w-2 bg-amber-400';
+        guidanceIcon.className = 'w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0';
+      } else if (severity === 'stale') {
+        banner.classList.add('bg-slate-900/90', 'border-slate-500/45');
+        accentBar.className = 'h-1.5 bg-slate-500 w-full';
+        badge.classList.add('bg-slate-700/50', 'text-slate-200', 'border-slate-400/40');
+        ping.className = 'hidden';
+        dot.className = 'relative inline-flex rounded-full h-2 w-2 bg-slate-400';
+        guidanceIcon.className = 'w-9 h-9 rounded-xl bg-slate-500/15 border border-slate-500/30 text-slate-300 flex items-center justify-center shrink-0';
+      } else {
+        banner.classList.add('bg-emerald-950/50', 'border-emerald-500/45');
+        accentBar.className = 'h-1.5 bg-emerald-500 w-full';
+        badge.classList.add('bg-emerald-500/20', 'text-emerald-200', 'border-emerald-400/40');
+        ping.className = 'hidden';
+        dot.className = 'relative inline-flex rounded-full h-2 w-2 bg-emerald-400';
+        guidanceIcon.className = 'w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0';
+      }
+    }
+
+    function renderDashboard(bundle) {
+      appState.currentBundle = bundle;
+      const { state, metrics, events } = evaluateHazardState(bundle, appState.config);
+      const { earthquake, water, gateway } = bundle;
+      appState.showBridge = state.showCorrelationBridge;
+
+      // 1. Standalone Situation Hero Banner (Telemetry Currency block removed)
+      applySeverityChrome(state.severity);
+      document.getElementById('situation-badge-text').textContent = state.badgeText;
+      document.getElementById('situation-headline').textContent = state.headline;
+      document.getElementById('situation-evidence').textContent = state.evidence;
+      document.getElementById('assessment-time').textContent = `${CURRENT_CLOCK_IST} IST`;
+
+      // 2. Causal Sequence Cards ("Why this alert?")
+      document.getElementById('why-interval-badge').textContent = state.intervalBadge;
+      const chainGrid = document.getElementById('causal-chain-grid');
+      chainGrid.innerHTML = state.cards.map((card) => {
+        const toneClasses = card.tone === 'amber'
+          ? 'border-l-amber-400 bg-amber-500/[0.06]'
+          : card.tone === 'teal'
+          ? 'border-l-teal-400 bg-teal-500/[0.06]'
+          : card.tone === 'coral'
+          ? 'border-l-rose-500 bg-rose-500/[0.08]'
+          : 'border-l-slate-500 bg-slate-950/70';
+
+        return `
+          <div class="md:col-span-4 rounded-xl border border-white/[0.08] border-l-4 ${toneClasses} p-3.5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 text-[10px] font-mono font-bold tracking-wider uppercase text-slate-400">
+                <span>${card.step}</span>
+                <span class="text-slate-100 bg-slate-900 px-2 py-0.5 rounded border border-white/10">${card.time}</span>
+              </div>
+              <div class="text-xs font-bold text-slate-100 mt-1.5">${card.node}</div>
+              <p class="text-xs text-slate-300 mt-1 leading-relaxed">${card.detail}</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 3. Earthquake Telemetry Card (NODE 02 subtitle, Duration, Zero Crossings removed)
+      const sBadge = document.getElementById('seismic-class-badge');
+      if (earthquake.eventType === 'Sustained event') {
+        sBadge.textContent = `Sustained event (${earthquake.eventTimestamp})`;
+        sBadge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap';
+      } else {
+        sBadge.textContent = 'Normal baseline';
+        sBadge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-white/[0.05] text-slate-300 border border-white/10 whitespace-nowrap';
+      }
+
+      document.getElementById('seismic-peak-val').textContent =
+        metrics.peakSeismic !== null ? metrics.peakSeismic.toFixed(3) : '—';
+      document.getElementById('seismic-peak-time').textContent =
+        earthquake.eventTimestamp ? `Spike at ${earthquake.eventTimestamp} IST` : 'No event spike in window';
+      document.getElementById('seismic-curr-val').textContent =
+        metrics.currentSeismic !== null ? metrics.currentSeismic.toFixed(3) : '—';
+      document.getElementById('seismic-curr-note').textContent = 'Current state: Normal';
+
+      document.getElementById('seismic-freq').textContent =
+        earthquake.frequencyHz > 0 ? `${earthquake.frequencyHz.toFixed(1)} Hz` : '—';
+      document.getElementById('seismic-updated').textContent = earthquake.lastReadingTime;
+
+      // 4. Water Telemetry Card (Packet Flag removed)
+      const wBadge = document.getElementById('water-threat-badge');
+      wBadge.textContent = metrics.waterThreat.label;
+      if (metrics.waterThreat.severity === 'coral') {
+        wBadge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30 whitespace-nowrap';
+      } else if (metrics.waterThreat.severity === 'amber') {
+        wBadge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap';
+      } else if (metrics.waterThreat.severity === 'muted') {
+        wBadge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-white/[0.05] text-slate-400 border border-white/10 whitespace-nowrap';
+      } else {
+        wBadge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-500/15 text-teal-300 border border-teal-500/30 whitespace-nowrap';
+      }
+
+      document.getElementById('water-gap-val').textContent =
+        metrics.latestWaterGap !== null ? metrics.latestWaterGap.toFixed(2) : '—';
+      document.getElementById('water-rate-val').textContent =
+        metrics.latestWaterRate !== null
+          ? `${metrics.latestWaterRate >= 0 ? '+' : ''}${metrics.latestWaterRate.toFixed(1)}`
+          : '—';
+
+      const trendEl = document.getElementById('water-trend-label');
+      if (metrics.isWaterStale) {
+        trendEl.textContent = `Stale · Last valid ${water.lastReadingTime}`;
+        trendEl.className = 'text-[11px] font-mono font-semibold text-slate-400 mt-0.5';
+      } else if (metrics.hasRapidRise) {
+        trendEl.textContent = 'Trend: Rising rapidly';
+        trendEl.className = 'text-[11px] font-mono font-semibold text-teal-400 mt-0.5';
+      } else if (metrics.latestWaterRate > 0.2) {
+        trendEl.textContent = 'Trend: Rising slowly';
+        trendEl.className = 'text-[11px] font-mono font-semibold text-teal-400 mt-0.5';
+      } else {
+        trendEl.textContent = 'Trend: Steady';
+        trendEl.className = 'text-[11px] font-mono text-slate-400 mt-0.5';
+      }
+
+      const healthEl = document.getElementById('water-health');
+      if (metrics.isWaterStale) {
+        healthEl.textContent = 'Stale (3m ago)';
+        healthEl.className = 'text-amber-400 font-bold';
+      } else if (metrics.isWaterError) {
+        healthEl.textContent = 'Sensor error';
+        healthEl.className = 'text-rose-400 font-bold';
+      } else {
+        healthEl.textContent = 'Sensor OK';
+        healthEl.className = 'text-emerald-400 font-bold';
+      }
+
+      document.getElementById('water-band').textContent = metrics.waterThreat.band;
+      document.getElementById('water-updated').textContent = water.lastReadingTime;
+
+      // 5. Recent Events Feed
+      document.getElementById('recent-events-list').innerHTML = events.map(ev => {
+        const badgeStyles = ev.tone === 'coral'
+          ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+          : ev.tone === 'amber'
+          ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+          : ev.tone === 'teal'
+          ? 'bg-teal-500/15 text-teal-300 border-teal-500/30'
+          : 'bg-white/[0.05] text-slate-300 border-white/10';
+
+        return `
+          <li class="py-3 first:pt-0 last:pb-0 flex items-start justify-between gap-3">
+            <div class="flex items-start gap-2.5">
+              <span class="font-mono text-xs font-bold text-slate-100 bg-slate-950 px-2 py-0.5 rounded-md border border-white/10 mt-0.5 tabular-nums">
+                ${ev.time}
+              </span>
+              <div>
+                <div class="font-bold text-slate-100 text-xs sm:text-sm">${ev.title}</div>
+                <div class="text-xs text-slate-400 mt-0.5">${ev.detail}</div>
+              </div>
+            </div>
+            <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${badgeStyles} shrink-0">
+              ${ev.badge}
+            </span>
+          </li>
+        `;
+      }).join('');
+
+      // 6. System Overview (Nano, Uno, ESP32 Gateway separated)
+      const sysRows = [
+        {
+          name: 'Node 01 · Arduino Nano',
+          sub: 'Ultrasonic water sensor (nRF24 TX)',
+          freshness: water.freshnessWords,
+          ok: metrics.isWaterFresh
+        },
+        {
+          name: 'Node 02 · Arduino Uno',
+          sub: 'MPU6050 vibration sensor (nRF24 TX)',
+          freshness: earthquake.freshnessWords,
+          ok: metrics.isSeismicFresh
+        },
+        {
+          name: 'ESP32 Gateway',
+          sub: gateway.note,
+          freshness: gateway.freshnessWords,
+          ok: true,
+          isGateway: true
+        }
+      ];
+
+      document.getElementById('system-overview-list').innerHTML = sysRows.map(row => {
+        const pillStyle = row.isGateway
+          ? 'bg-white/[0.05] text-slate-200 border-white/10'
+          : row.ok
+          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+          : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+
+        return `
+          <div class="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+            <div>
+              <div class="font-bold text-slate-100 text-xs sm:text-sm">${row.name}</div>
+              <div class="text-[11px] text-slate-400">${row.sub}</div>
+            </div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-mono text-[11px] font-semibold border ${pillStyle} self-start sm:self-center">
+              <span class="w-1.5 h-1.5 rounded-full ${row.isGateway ? 'bg-slate-400' : row.ok ? 'bg-emerald-400' : 'bg-amber-400'}"></span>
+              ${row.freshness}
+            </span>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('hardware-diag-text').textContent = state.hardwareDiag;
+
+      // 7. Context-Specific Safety Guidance
+      document.getElementById('guidance-text').textContent = state.guidance;
+
+      // Render aligned SVG charts
+      updateInspectorReadout();
+    }
+
+    function updateActivePillUI(scenarioKey) {
+      const pills = document.querySelectorAll('.scenario-pill');
+      pills.forEach(pill => {
+        const isActive = pill.dataset.scenario === scenarioKey;
+        pill.setAttribute('aria-selected', String(isActive));
+        if (isActive) {
+          pill.className = 'scenario-pill px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all duration-150 cursor-pointer bg-slate-800 text-white shadow-pill border border-white/10';
+        } else {
+          pill.className = 'scenario-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer text-slate-400 hover:text-slate-100';
+        }
+      });
+    }
+
+    async function loadScenario(scenarioKey) {
+      appState.scenario = scenarioKey;
+      updateActivePillUI(scenarioKey);
+      const bundle = await TelemetryRepository.getTelemetryBundle(scenarioKey);
+      renderDashboard(bundle);
+    }
+
+    function attachChartInteractions(svgId) {
+      const svg = document.getElementById(svgId);
+      if (!svg) return;
+
+      const scrubToClientX = (clientX) => {
+        const rect = svg.getBoundingClientRect();
+        const relX = ((clientX - rect.left) / rect.width) * CHART_BOX.width;
+        const g = getPlotGeometry();
+        const clamped = Math.max(g.padLeft, Math.min(g.width - g.padRight, relX));
+        const ratio = (clamped - g.padLeft) / g.plotW;
+        const idx = Math.round(ratio * (TIMESTAMPS.length - 1));
+        if (idx !== appState.selectedIndex) {
+          appState.selectedIndex = idx;
+          document.getElementById('timeline-scrubber').value = idx;
+          updateInspectorReadout();
+        }
+      };
+
+      svg.addEventListener('mouseenter', () => {
+        document.getElementById('seismic-tooltip').classList.remove('hidden');
+        document.getElementById('water-tooltip').classList.remove('hidden');
+      });
+
+      svg.addEventListener('mouseleave', () => {
+        document.getElementById('seismic-tooltip').classList.add('hidden');
+        document.getElementById('water-tooltip').classList.add('hidden');
+      });
+
+      svg.addEventListener('mousemove', (e) => scrubToClientX(e.clientX));
+
+      svg.addEventListener('touchstart', (e) => {
+        document.getElementById('seismic-tooltip').classList.remove('hidden');
+        document.getElementById('water-tooltip').classList.remove('hidden');
+        if (e.touches && e.touches[0]) scrubToClientX(e.touches[0].clientX);
+      }, { passive: true });
+
+      svg.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches[0]) scrubToClientX(e.touches[0].clientX);
+      }, { passive: true });
+
+      svg.addEventListener('touchend', () => {
+        document.getElementById('seismic-tooltip').classList.add('hidden');
+        document.getElementById('water-tooltip').classList.add('hidden');
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      // Segmented scenario pill buttons + keyboard Left/Right navigation
+      const tablist = document.getElementById('scenario-tablist');
+      const pills = Array.from(tablist.querySelectorAll('.scenario-pill'));
+
+      pills.forEach((pill, index) => {
+        pill.addEventListener('click', () => loadScenario(pill.dataset.scenario));
+        pill.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            const next = pills[(index + 1) % pills.length];
+            next.focus();
+            loadScenario(next.dataset.scenario);
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            const prev = pills[(index - 1 + pills.length) % pills.length];
+            prev.focus();
+            loadScenario(prev.dataset.scenario);
+          }
+        });
+      });
+
+      // Timeline scrubber slider
+      const scrubber = document.getElementById('timeline-scrubber');
+      scrubber.addEventListener('input', (e) => {
+        appState.selectedIndex = parseInt(e.target.value, 10);
+        updateInspectorReadout();
+      });
+
+      // Demo Rules collapsible panel
+      const popover = document.getElementById('assumptions-popover');
+      const toggleBtn = document.getElementById('assumptions-toggle');
+      if (toggleBtn && popover) {
+        toggleBtn.addEventListener('click', () => {
+          const willOpen = popover.classList.contains('hidden');
+          popover.classList.toggle('hidden');
+          toggleBtn.setAttribute('aria-expanded', String(willOpen));
+        });
+      }
+
+      // Live Demo Rules parameter inputs
+      const rateInput = document.getElementById('rate-threshold-input');
+      const winInput = document.getElementById('window-threshold-input');
+      const resetBtn = document.getElementById('reset-assumptions-btn');
+
+      rateInput.addEventListener('input', () => {
+        const val = parseFloat(rateInput.value);
+        if (!isNaN(val) && val > 0) {
+          appState.config.rateThresholdCmMin = val;
+          if (appState.currentBundle) renderDashboard(appState.currentBundle);
+        }
+      });
+
+      winInput.addEventListener('input', () => {
+        const val = parseInt(winInput.value, 10);
+        if (!isNaN(val) && val >= 1) {
+          appState.config.correlationWindowMin = val;
+          if (appState.currentBundle) renderDashboard(appState.currentBundle);
+        }
+      });
+
+      resetBtn.addEventListener('click', () => {
+        appState.config.rateThresholdCmMin = 2.0;
+        appState.config.correlationWindowMin = 5;
+        rateInput.value = '2.0';
+        winInput.value = '5';
+        if (appState.currentBundle) renderDashboard(appState.currentBundle);
+      });
+
+      attachChartInteractions('seismic-chart');
+      attachChartInteractions('water-chart');
+
+      // Initial load: Combined scenario
+      loadScenario('combined');
+    });
+  </script>
+</body>
+</html>
