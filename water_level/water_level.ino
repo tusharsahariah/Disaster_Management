@@ -68,15 +68,26 @@ float getDistance(){
   return distance;
 }
 
-float getAverage(){
+float getAverage() {
   float sum = 0;
-  int n=10;
-  for(int i = 0; i < n;i++){
-    sum += getDistance();
-    delay(50);
+  int validReadings = 0;
+
+  for (int i = 0; i < 10; i++) {
+    float d = getDistance();
+
+    if (d >= 0) {
+      sum += d;
+      validReadings++;
+    }
+
+    delay(60);
   }
-  float average= sum/n;
-  return average;
+
+  if (validReadings == 0) {
+    return -1.0;
+  }
+
+  return sum / validReadings;
 }
 
 
@@ -158,8 +169,37 @@ void transmitData(){
 }
 void setup() {
   Serial.begin(9600);
+
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+  pinMode(GREEN_LED, OUTPUT);
+  pinMode(LED_1, OUTPUT);
+  pinMode(LED_2, OUTPUT);
+  pinMode(LED_3, OUTPUT);
+  pinMode(BUZZER, OUTPUT);
+
+  Wire.begin();
+
+  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
+    Serial.println("OLED Initialization Failed");
+    while (1);
+  }
+
+  display.clearDisplay();
+  display.setTextSize(1);
+  display.setTextColor(SSD1306_WHITE);
+  display.setCursor(0, 0);
+  display.println("WATER LEVEL");
+  display.println("DETECTOR");
+  display.println();
+  display.println("OLED: OK");
+  display.display();
+
+  delay(1000);
+
   radioReady = radio.begin();
-  if(radioReady){
+
+  if (radioReady) {
     radio.openWritingPipe(address);
     radio.setPALevel(RF24_PA_LOW);
     radio.setDataRate(RF24_250KBPS);
@@ -167,140 +207,106 @@ void setup() {
     radio.enableDynamicPayloads();
     radio.setAutoAck(true);
     radio.stopListening();
-    Serial.println("NRF Transmitter Ready");}
+
+    Serial.println("NRF Transmitter Ready");
+    display.println("NRF: OK");
+  }
   else {
-      Serial.println("NRF Initialization Failed");
-    }
+    Serial.println("NRF Initialization Failed");
+    display.println("NRF: FAILED");
   }
 
-  pinMode(GREEN_LED,OUTPUT);
-  pinMode(LED_1,OUTPUT);
-  pinMode(LED_2,OUTPUT);
-  pinMode(LED_3,OUTPUT);
-  pinMode(BUZZER,OUTPUT);
-  Wire.begin();
-  if(!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)){
-    while(1);
-  }
-  display.clearDisplay();
-  display.setTextSize(1);
-  display.setTextColor(SSD1306_WHITE);
-  display.setCursor(0, 0);
-  display.println("WATER LEVEL");
-  display.println("DETECTOR");
   display.display();
   delay(2000);
-  pinMode(TRIG_PIN, OUTPUT);
-  pinMode(ECHO_PIN, INPUT);
 }
 
 void loop() {
+
   digitalWrite(GREEN_LED, LOW);
   digitalWrite(LED_1, LOW);
   digitalWrite(LED_2, LOW);
   digitalWrite(LED_3, LOW);
   digitalWrite(BUZZER, LOW);
-    
-  // unsigned long currentMillis =millis();
-  // if(currentMillis-previousMillis>=interval){
-  //   previousMillis=currentMillis;
-  // }
+
   distance = getAverage();
 
-  if (distance>=0){
-    calculateRate(distance);
-  }
-  else{
+  Serial.print(F("Distance: "));
+  Serial.println(distance);
+
+  display.clearDisplay();
+  display.setCursor(0, 0);
+  display.println(F("DISTANCE:"));
+
+  // Sensor error
+  if (distance < 0) {
+
     firstReading = true;
     rateOfRise = 0;
     waterTrend = "WAIT";
-  }
-  // float levelPercent = waterLevelPercent();
-  display.clearDisplay();
-  display.setCursor(0, 0);
-  display.println("DISTANCE:");
-  if (distance < 0) {
-  display.println("Sensor error!");
 
-  digitalWrite(GREEN_LED, LOW);
-  digitalWrite(LED_1, LOW);
-  digitalWrite(LED_2, LOW);
-  digitalWrite(LED_3, LOW);
-  digitalWrite(BUZZER, LOW);
+    display.println(F("Sensor error!"));
   }
+
   else {
-  display.print(distance);
-  display.println(" cm");
-  display.print("TREND: ");
-  display.println(waterTrend);
 
-  display.print("RATE: ");
-  display.print(rateOfRise, 1);
-  display.println(" cm/min");
-  display.setCursor(0, 32);
-  display.println("STATUS:");
-  digitalWrite(GREEN_LED, LOW);
-  digitalWrite(LED_1, LOW);
-  digitalWrite(LED_2, LOW);
-  digitalWrite(LED_3, LOW);
-  digitalWrite(BUZZER, LOW);
+    calculateRate(distance);
 
+    display.print(distance, 2);
+    display.println(F(" cm"));
 
-  
-  if (distance <= LEVEL3_THREAT){
-    display.println();
-    display.println("LEVEL 3 THREAT");
-    display.println("EVACUATE !!");
-    digitalWrite(LED_1, HIGH);
-    digitalWrite(LED_2, HIGH);
-    digitalWrite(LED_3, HIGH);
-    digitalWrite(BUZZER, HIGH);
+    display.print(F("TREND: "));
+    display.println(waterTrend);
 
-  }
-  else if (distance <= LEVEL2_THREAT){
+    display.print(F("RATE: "));
+    display.print(rateOfRise, 1);
+    display.println(F(" cm/min"));
+
+    display.setCursor(0, 32);
+    display.println(F("STATUS:"));
     display.println();
-    display.println("LEVEL 2 THREAT");
-    display.println("WATER LEVEL RISING");
-    digitalWrite(LED_1, HIGH);
-    digitalWrite(LED_2, HIGH);
-    
+
+    // Level 3 threat
+    if (distance <= LEVEL3_THREAT) {
+
+      display.println(F("LEVEL 3 THREAT"));
+      display.println(F("EVACUATE !!"));
+
+      digitalWrite(LED_1, HIGH);
+      digitalWrite(LED_2, HIGH);
+      digitalWrite(LED_3, HIGH);
+      digitalWrite(BUZZER, HIGH);
+    }
+
+    // Level 2 threat
+    else if (distance <= LEVEL2_THREAT) {
+
+      display.println(F("LEVEL 2 THREAT"));
+      display.println(F("HIGH WATER LEVEL"));
+
+      digitalWrite(LED_1, HIGH);
+      digitalWrite(LED_2, HIGH);
+    }
+
+    // Level 1 threat
+    else if (distance <= LEVEL1_THREAT) {
+
+      display.println(F("LEVEL 1 THREAT"));
+
+      digitalWrite(LED_1, HIGH);
+    }
+
+    // Normal condition
+    else {
+
+      display.println(F("NORMAL"));
+
+      digitalWrite(GREEN_LED, HIGH);
+    }
   }
-  else if (distance <= LEVEL1_THREAT){
-    display.println();
-    display.println("LEVEL 1 THREAT");
-    digitalWrite(LED_1, HIGH);
-  }
-  else{
-    display.println();
-    display.println("NORMAL");
-    digitalWrite(GREEN_LED, HIGH);
-  }
-  // if(levelPercent < 20.0){
-  //   display.println();
-  //   display.println("EMPTY");
-  // }
-  // else if(levelPercent <50.0){
-  //   display.println();
-  //   display.println("LOW");
-  // }
-  // else if(levelPercent < 75.0){
-  //   display.println();
-  //   display.println("MEDIUM");
-  // }
-  // else if(levelPercent <90.0){
-  //   display.println();
-  //   display.println("HIGH");
-  // }
-  // else if(levelPercent <95.0){
-  //   display.println();
-  //   display.println("HIGH WATER LEVEL");
-  // }
-  // else{
-  //   display.println();
-  //   display.println("OVERFLOW RISK");
-  // }
+
   display.display();
-  transmitData();
-  delay(500);
 
+  transmitData();
+
+  delay(500);
 }
